@@ -1,0 +1,210 @@
+{
+ "versions": {
+  "python-slugify": "9.2.1",
+  "django": "6.1.4",
+  "markdown": "3.11.4",
+  "pymdown-extensions": "13.1.2"
+ },
+ "python": "3.12.13",
+ "titles": [
+  "安裝與設定",
+  "API 參考（v2）",
+  "C++ / C# 範例",
+  "Getting Started",
+  "Getting Started",
+  "Hello World!",
+  "Hello, World"
+ ],
+ "url": {
+  "python-slugify": [
+   "an-zhuang-yu-she-ding",
+   "api-can-kao-v2",
+   "c-c-fan-li",
+   "getting-started",
+   "getting-started",
+   "hello-world",
+   "hello-world"
+  ],
+  "django": [
+   "",
+   "api-v2",
+   "c-c",
+   "getting-started",
+   "getting-started",
+   "hello-world",
+   "hello-world"
+  ],
+  "django-unicode": [
+   "安裝與設定",
+   "api-參考v2",
+   "c-c-範例",
+   "getting-started",
+   "getting-started",
+   "hello-world",
+   "hello-world"
+  ]
+ },
+ "anchor": {
+  "python-markdown": {
+   "document": [
+    "_1",
+    "api-v2",
+    "c-c",
+    "getting-started",
+    "getting-started_1",
+    "hello-world",
+    "hello-world_1"
+   ],
+   "single": [
+    "_1",
+    "api-v2",
+    "c-c",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "raw": [
+    "",
+    "api-v2",
+    "c-c",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "base": [
+    "",
+    "api-v2",
+    "c-c",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ]
+  },
+  "python-markdown-unicode": {
+   "document": [
+    "安裝與設定",
+    "api-參考v2",
+    "c-c-範例",
+    "getting-started",
+    "getting-started_1",
+    "hello-world",
+    "hello-world_1"
+   ],
+   "single": [
+    "安裝與設定",
+    "api-參考v2",
+    "c-c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "raw": [
+    "安裝與設定",
+    "api-參考v2",
+    "c-c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "base": [
+    "安裝與設定",
+    "api-參考v2",
+    "c-c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ]
+  },
+  "pymdownx": {
+   "document": [
+    "安裝與設定",
+    "API-參考v2",
+    "C--C-範例",
+    "Getting-Started",
+    "Getting-Started_1",
+    "Hello-World",
+    "Hello-World_1"
+   ],
+   "single": [
+    "安裝與設定",
+    "API-參考v2",
+    "C--C-範例",
+    "Getting-Started",
+    "Getting-Started",
+    "Hello-World",
+    "Hello-World"
+   ],
+   "raw": [
+    "安裝與設定",
+    "API-參考v2",
+    "C--C-範例",
+    "Getting-Started",
+    "Getting-Started",
+    "Hello-World",
+    "Hello-World"
+   ],
+   "base": [
+    "安裝與設定",
+    "API-參考v2",
+    "C--C-範例",
+    "Getting-Started",
+    "Getting-Started",
+    "Hello-World",
+    "Hello-World"
+   ]
+  },
+  "pymdownx-lower": {
+   "document": [
+    "安裝與設定",
+    "api-參考v2",
+    "c--c-範例",
+    "getting-started",
+    "getting-started_1",
+    "hello-world",
+    "hello-world_1"
+   ],
+   "single": [
+    "安裝與設定",
+    "api-參考v2",
+    "c--c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "raw": [
+    "安裝與設定",
+    "api-參考v2",
+    "c--c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "base": [
+    "安裝與設定",
+    "api-參考v2",
+    "c--c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ]
+  }
+ },
+ "toc_text": [
+  "安裝與設定",
+  "API 參考（v2）",
+  "C++ / C# 範例",
+  "Getting Started",
+  "Getting Started",
+  "Hello World!",
+  "Hello, World"
+ ]
+}

@@ -1,0 +1,189 @@
+{
+ "versions": {
+  "python-slugify": "9.2.1",
+  "django": "6.1.4",
+  "markdown": "3.11.4",
+  "pymdown-extensions": "13.1.2"
+ },
+ "python": "3.12.13",
+ "titles": [
+  "台灣 AI 工具 2026",
+  "C'est déjà l'été",
+  "Hello World!",
+  "Hello, World",
+  "日本語のタイトル",
+  "2026"
+ ],
+ "url": {
+  "python-slugify": [
+   "tai-wan-ai-gong-ju-2026",
+   "c-est-deja-l-ete",
+   "hello-world",
+   "hello-world",
+   "ri-ben-yu-notaitoru",
+   "2026"
+  ],
+  "django": [
+   "ai-2026",
+   "cest-deja-lete",
+   "hello-world",
+   "hello-world",
+   "",
+   "2026"
+  ],
+  "django-unicode": [
+   "台灣-ai-工具-2026",
+   "cest-déjà-lété",
+   "hello-world",
+   "hello-world",
+   "日本語のタイトル",
+   "2026"
+  ]
+ },
+ "anchor": {
+  "python-markdown": {
+   "document": [
+    "ai-2026",
+    "cest-deja-lete",
+    "hello-world",
+    "hello-world_1",
+    "_1",
+    "2026"
+   ],
+   "single": [
+    "ai-2026",
+    "cest-deja-lete",
+    "hello-world",
+    "hello-world",
+    "_1",
+    "2026"
+   ],
+   "raw": [
+    "ai-2026",
+    "cest-deja-lete",
+    "hello-world",
+    "hello-world",
+    "",
+    "2026"
+   ],
+   "base": [
+    "ai-2026",
+    "cest-deja-lete",
+    "hello-world",
+    "hello-world",
+    "",
+    "2026"
+   ]
+  },
+  "python-markdown-unicode": {
+   "document": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world_1",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "single": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "raw": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "base": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ]
+  },
+  "pymdownx": {
+   "document": [
+    "台灣-AI-工具-2026",
+    "Cest-déjà-lété",
+    "Hello-World",
+    "Hello-World_1",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "single": [
+    "台灣-AI-工具-2026",
+    "Cest-déjà-lété",
+    "Hello-World",
+    "Hello-World",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "raw": [
+    "台灣-AI-工具-2026",
+    "Cest-déjà-lété",
+    "Hello-World",
+    "Hello-World",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "base": [
+    "台灣-AI-工具-2026",
+    "Cest-déjà-lété",
+    "Hello-World",
+    "Hello-World",
+    "日本語のタイトル",
+    "2026"
+   ]
+  },
+  "pymdownx-lower": {
+   "document": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world_1",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "single": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "raw": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "base": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ]
+  }
+ },
+ "toc_text": [
+  "台灣 AI 工具 2026",
+  "C'est déjà l'été",
+  "Hello World!",
+  "Hello, World",
+  "日本語のタイトル",
+  "2026"
+ ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "slug-twinread-tests",
+  "private": true,
+  "description": "Pins the Node slug and anchor libraries the integration tests compare against.",
+  "dependencies": {
+    "@mdit-vue/shared": "4.0.0",
+    "@sindresorhus/slugify": "4.0.1",
+    "github-slugger": "2.0.0",
+    "markdown-it": "15.0.3",
+    "markdown-it-anchor": "10.1.0",
+    "slugify": "1.6.9"
+  }
+}

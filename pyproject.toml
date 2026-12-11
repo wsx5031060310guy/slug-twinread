@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slug-twinread"
+version = "0.1.0"
+description = "Slugify the same titles with python-slugify, Django, npm slugify, @sindresorhus/slugify and the heading-anchor generators of MkDocs, GitHub, Docusaurus and VitePress, and list where the URL slugs or #anchors differ, come out empty or collide"
+readme = "README.md"
+keywords = ["slug", "slugify", "anchor", "markdown", "mkdocs", "docusaurus", "vitepress", "django", "github-slugger", "agent-skills"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Topic :: Software Development :: Testing",
+]
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["python-slugify>=8", "django>=5", "markdown>=3.6", "pymdown-extensions>=10"]
+
+[project.urls]
+Homepage = "https://github.com/wsx5031060310guy/slug-twinread"
+Issues = "https://github.com/wsx5031060310guy/slug-twinread/issues"
+
+[project.scripts]
+slug-twinread = "slug_twinread.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "pyyaml>=6"]
+
+[tool.uv]
+constraint-dependencies = ["python-slugify==9.2.1", "django==6.1.4", "markdown==3.11.4", "pymdown-extensions==13.1.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+slug_twinread = ["*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

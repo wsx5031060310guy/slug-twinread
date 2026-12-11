@@ -1,0 +1,147 @@
+{
+ "versions": {
+  "slugify": "1.6.9",
+  "@sindresorhus/slugify": "4.0.1",
+  "github-slugger": "2.0.0",
+  "markdown-it": "15.0.3",
+  "markdown-it-anchor": "10.1.0",
+  "@mdit-vue/shared": "4.0.0"
+ },
+ "node": "v24.16.0",
+ "titles": [
+  "安裝與設定",
+  "API 參考（v2）",
+  "C++ / C# 範例",
+  "Getting Started",
+  "Getting Started",
+  "Hello World!",
+  "Hello, World"
+ ],
+ "heading_text": [
+  "安裝與設定",
+  "API 參考（v2）",
+  "C++ / C# 範例",
+  "Getting Started",
+  "Getting Started",
+  "Hello World!",
+  "Hello, World"
+ ],
+ "url": {
+  "slugify": [
+   "",
+   "API-v2",
+   "C++-C",
+   "Getting-Started",
+   "Getting-Started",
+   "Hello-World!",
+   "Hello-World"
+  ],
+  "slugify-strict": [
+   "",
+   "api-v2",
+   "c-c",
+   "getting-started",
+   "getting-started",
+   "hello-world",
+   "hello-world"
+  ],
+  "@sindresorhus/slugify": [
+   "",
+   "api-v2",
+   "c-c",
+   "getting-started",
+   "getting-started",
+   "hello-world",
+   "hello-world"
+  ]
+ },
+ "anchor": {
+  "github-slugger": {
+   "document": [
+    "安裝與設定",
+    "api-參考v2",
+    "c--c-範例",
+    "getting-started",
+    "getting-started-1",
+    "hello-world",
+    "hello-world-1"
+   ],
+   "single": [
+    "安裝與設定",
+    "api-參考v2",
+    "c--c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "raw": [
+    "安裝與設定",
+    "api-參考v2",
+    "c--c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ]
+  },
+  "markdown-it-anchor": {
+   "document": [
+    "%E5%AE%89%E8%A3%9D%E8%88%87%E8%A8%AD%E5%AE%9A",
+    "api-%E5%8F%83%E8%80%83%EF%BC%88v2%EF%BC%89",
+    "c%2B%2B-%2F-c%23-%E7%AF%84%E4%BE%8B",
+    "getting-started",
+    "getting-started-1",
+    "hello-world!",
+    "hello%2C-world"
+   ],
+   "single": [
+    "%E5%AE%89%E8%A3%9D%E8%88%87%E8%A8%AD%E5%AE%9A",
+    "api-%E5%8F%83%E8%80%83%EF%BC%88v2%EF%BC%89",
+    "c%2B%2B-%2F-c%23-%E7%AF%84%E4%BE%8B",
+    "getting-started",
+    "getting-started",
+    "hello-world!",
+    "hello%2C-world"
+   ],
+   "raw": [
+    "%E5%AE%89%E8%A3%9D%E8%88%87%E8%A8%AD%E5%AE%9A",
+    "api-%E5%8F%83%E8%80%83%EF%BC%88v2%EF%BC%89",
+    "c%2B%2B-%2F-c%23-%E7%AF%84%E4%BE%8B",
+    "getting-started",
+    "getting-started",
+    "hello-world!",
+    "hello%2C-world"
+   ]
+  },
+  "mdit-vue": {
+   "document": [
+    "安裝與設定",
+    "api-參考-v2",
+    "c-c-範例",
+    "getting-started",
+    "getting-started-1",
+    "hello-world",
+    "hello-world-1"
+   ],
+   "single": [
+    "安裝與設定",
+    "api-參考-v2",
+    "c-c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ],
+   "raw": [
+    "安裝與設定",
+    "api-參考-v2",
+    "c-c-範例",
+    "getting-started",
+    "getting-started",
+    "hello-world",
+    "hello-world"
+   ]
+  }
+ }
+}

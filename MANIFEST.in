@@ -1,0 +1,3 @@
+# Data and helpers the tests need when they are run from the sdist.
+include tests/expected.json tests/titles.txt tests/package.json tests/package-lock.json tests/conftest.py
+include skills/slug-twinread/SKILL.md

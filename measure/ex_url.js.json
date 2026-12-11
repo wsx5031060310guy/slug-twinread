@@ -1,0 +1,133 @@
+{
+ "versions": {
+  "slugify": "1.6.9",
+  "@sindresorhus/slugify": "4.0.1",
+  "github-slugger": "2.0.0",
+  "markdown-it": "15.0.3",
+  "markdown-it-anchor": "10.1.0",
+  "@mdit-vue/shared": "4.0.0"
+ },
+ "node": "v24.16.0",
+ "titles": [
+  "台灣 AI 工具 2026",
+  "C'est déjà l'été",
+  "Hello World!",
+  "Hello, World",
+  "日本語のタイトル",
+  "2026"
+ ],
+ "heading_text": [
+  "台灣 AI 工具 2026",
+  "C'est déjà l'été",
+  "Hello World!",
+  "Hello, World",
+  "日本語のタイトル",
+  "2026"
+ ],
+ "url": {
+  "slugify": [
+   "AI-2026",
+   "C'est-deja-l'ete",
+   "Hello-World!",
+   "Hello-World",
+   "",
+   "2026"
+  ],
+  "slugify-strict": [
+   "ai-2026",
+   "cest-deja-lete",
+   "hello-world",
+   "hello-world",
+   "",
+   "2026"
+  ],
+  "@sindresorhus/slugify": [
+   "ai-2026",
+   "c-est-deja-l-ete",
+   "hello-world",
+   "hello-world",
+   "",
+   "2026"
+  ]
+ },
+ "anchor": {
+  "github-slugger": {
+   "document": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world-1",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "single": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ],
+   "raw": [
+    "台灣-ai-工具-2026",
+    "cest-déjà-lété",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "2026"
+   ]
+  },
+  "markdown-it-anchor": {
+   "document": [
+    "%E5%8F%B0%E7%81%A3-ai-%E5%B7%A5%E5%85%B7-2026",
+    "c'est-d%C3%A9j%C3%A0-l'%C3%A9t%C3%A9",
+    "hello-world!",
+    "hello%2C-world",
+    "%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%82%BF%E3%82%A4%E3%83%88%E3%83%AB",
+    "2026"
+   ],
+   "single": [
+    "%E5%8F%B0%E7%81%A3-ai-%E5%B7%A5%E5%85%B7-2026",
+    "c'est-d%C3%A9j%C3%A0-l'%C3%A9t%C3%A9",
+    "hello-world!",
+    "hello%2C-world",
+    "%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%82%BF%E3%82%A4%E3%83%88%E3%83%AB",
+    "2026"
+   ],
+   "raw": [
+    "%E5%8F%B0%E7%81%A3-ai-%E5%B7%A5%E5%85%B7-2026",
+    "c'est-d%C3%A9j%C3%A0-l'%C3%A9t%C3%A9",
+    "hello-world!",
+    "hello%2C-world",
+    "%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%82%BF%E3%82%A4%E3%83%88%E3%83%AB",
+    "2026"
+   ]
+  },
+  "mdit-vue": {
+   "document": [
+    "台灣-ai-工具-2026",
+    "c-est-deja-l-ete",
+    "hello-world",
+    "hello-world-1",
+    "日本語のタイトル",
+    "_2026"
+   ],
+   "single": [
+    "台灣-ai-工具-2026",
+    "c-est-deja-l-ete",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "_2026"
+   ],
+   "raw": [
+    "台灣-ai-工具-2026",
+    "c-est-deja-l-ete",
+    "hello-world",
+    "hello-world",
+    "日本語のタイトル",
+    "_2026"
+   ]
+  }
+ }
+}
