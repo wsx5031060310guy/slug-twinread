@@ -1,193 +1,193 @@
-# slug-twinread 第一版規格（2026-12-11）
+# slug-twinread v1 Specification (2026-12-11)
 
-## 一句話
+## One-Line Summary
 
-把同一份標題清單交給前後端實際在用的 slugify，以及各文件工具的標題錨點產生器，各用預設設定處理一次，列出產生的網址片段或 `#錨點` 哪裡不同，特別標出「變成空字串」和「兩個不同標題撞成同一個」。
+Pass the same list of titles to the slugify functions actually used in frontend and backend code, as well as the heading anchor generators of documentation tools, run each once with its default settings, and list where the resulting URL segments or `#anchor` fragments differ—specifically highlighting "became an empty string" and "two different titles collided into the same result".
 
-使用者：要把網站從 Django／WordPress 搬到 Next.js 等 JS 框架的團隊（中文、日文文章網址會整批改變）；要把文件從 MkDocs 搬到 Docusaurus 或 VitePress 的團隊（中文標題的 `#錨點` 會整批失效）；README 在 GitHub 上的錨點連結、到了文件網站就斷掉的專案；以及替他們寫程式的 coding agent。工具不判斷哪個結果「對」——要不要轉拼音、要不要保留中文都是設計選擇——只把差異攤開。
+Users: teams migrating a website from Django/WordPress to a JS framework such as Next.js (Chinese and Japanese article URLs change in bulk); teams migrating documentation from MkDocs to Docusaurus or VitePress (`#anchor` links for Chinese headings break in bulk); projects whose README anchor links work on GitHub but break on the documentation site; and coding agents writing code for them. The tool does not judge which result is "right"—whether to transliterate to pinyin or keep Chinese characters is a design choice—it only lays out the differences.
 
-## 範圍
+## Scope
 
-**做：**
-- 指令 `slug-twinread TITLE [TITLE ...]`，選項：
-  - `--mode url|anchor`：比網址 slug（`url`）或比 Markdown 標題錨點（`anchor`）。預設規則見下方「模式」。
-  - `--file PATH`：每行一個標題，`-` 表示 stdin。每行只去掉一次行尾（`\n` 或 `\r\n`；最後一筆沒有行尾就原樣保留，資料裡的 `\r` 不刪），不去其他空白（頭尾空白本身就是要測的情況）；跳過空行（長度 0 的行；只有空白的行要保留）。可以和位置參數一起用（位置參數在前）。
-  - `--markdown FILE`：讀一份 Markdown 檔，只抓 ATX 標題（`#` 開頭），依檔案順序當成標題清單（`-` 表示 stdin）。規則與限制見下方「`--markdown`」。不能和位置參數或 `--file` 一起用（一起用就是結束碼 3）。
-  - `--libs LIST`：逗號分隔，只跑指定的函式庫（名稱前後空白會去掉；空的名稱，例如 `a,,b`、結尾逗號、只有空白的欄位，都是結束碼 3）。典型用法是只比搬遷前後的兩個，例如 `--libs python-markdown,github-slugger`。
+**In scope:**
+- Command `slug-twinread TITLE [TITLE ...]`, with options:
+  - `--mode url|anchor`: compare URL slugs (`url`) or Markdown heading anchors (`anchor`). See "Mode" below for default rules.
+  - `--file PATH`: one title per line; `-` means stdin. Strip a single trailing line ending per line (`\n` or `\r\n`; keep the last entry as-is if it has no trailing line ending; do not remove `\r` inside the data), and do not strip other whitespace (leading/trailing whitespace is itself a test case); skip empty lines (length-0 lines; keep whitespace-only lines). Can be combined with positional arguments (positional arguments come first).
+  - `--markdown FILE`: read a Markdown file, extract only ATX headings (lines starting with `#`), and use them in file order as the title list (`-` means stdin). See "`--markdown`" below for rules and limitations. Cannot be combined with positional arguments or `--file` (combining them exits with code 3).
+  - `--libs LIST`: comma-separated, run only the specified libraries (leading/trailing whitespace around names is trimmed; empty names such as `a,,b`, a trailing comma, or whitespace-only fields exit with code 3). Typical usage is comparing only the two libraries before and after a migration, e.g. `--libs python-markdown,github-slugger`.
   - `--json`
-  - `--install-js`：把 Node 函式庫裝到快取資料夾（見下文）。
-- 兩組函式庫，名稱和順序固定（下文稱「標準順序」）：
-  - `url`：`python-slugify`、`django`、`django-unicode`、`slugify`、`slugify-strict`、`@sindresorhus/slugify`
-  - `anchor`：`python-markdown`、`python-markdown-unicode`、`pymdownx`、`pymdownx-lower`、`github-slugger`、`markdown-it-anchor`、`mdit-vue`
-- 要標出：空字串、同一個函式庫裡兩個不同標題產生相同結果（撞號）；會自動加 `-1`／`_1` 的錨點產生器照它在一份文件裡依序處理的真實結果呈現。
-- 輸出要寫上當次各函式庫的版本，因為改版就可能改變結果。
+  - `--install-js`: install the Node libraries into the cache directory (see below).
+- Two groups of libraries with fixed names and order (referred to below as "canonical order"):
+  - `url`: `python-slugify`, `django`, `django-unicode`, `slugify`, `slugify-strict`, `@sindresorhus/slugify`
+  - `anchor`: `python-markdown`, `python-markdown-unicode`, `pymdownx`, `pymdownx-lower`, `github-slugger`, `markdown-it-anchor`, `mdit-vue`
+- Highlight: empty strings, and two different titles producing the same result within the same library (collisions); anchor generators that automatically append `-1`/`_1` are presented with their actual results when processing a document sequentially.
+- Output must include the version of each library for that run, because version updates can change results.
 
-**不做（第一版）：**
-- 各函式庫的自訂選項（只比預設值，加上本規格列出的固定變體：Django `allow_unicode=True`、npm slugify `lower`+`strict`、pymdownx `case="lower"`）。
-- 判斷轉拼音（`tai-wan`）或轉寫（`ellenika` 對 `ellinika`）的對錯。
-- WordPress（PHP `sanitize_title`）、Hugo、Jekyll（kramdown）、Rails `parameterize`、Next.js 生態系的其他 slug 套件。
-- 真的跑 MkDocs、Docusaurus、VitePress、GitHub 的完整建置（只跑它們用的錨點函式，見「錨點的近似方式」）。
-- 自訂錨點語法（`## 標題 {#custom-id}`）、setext 標題、HTML 標題。
-- MCP server、自動改網址、產生轉址表。
+**Out of scope (v1):**
+- Custom options for individual libraries (only compare defaults, plus the fixed variants listed in this spec: Django `allow_unicode=True`, npm slugify `lower`+`strict`, pymdownx `case="lower"`).
+- Judging whether pinyin transliteration (`tai-wan`) or romanization (`ellenika` vs. `ellinika`) is right or wrong.
+- WordPress (PHP `sanitize_title`), Hugo, Jekyll (kramdown), Rails `parameterize`, and other slug packages in the Next.js ecosystem.
+- Actually running full builds of MkDocs, Docusaurus, VitePress, or GitHub (only run the anchor functions they use; see "Anchor approximations and limitations").
+- Custom anchor syntax (`## Heading {#custom-id}`), setext headings, HTML headings.
+- MCP server, automatic URL rewriting, redirect table generation.
 
-## 套件
+## Package
 
-- PyPI 名稱 `slug-twinread`；匯入名稱 `slug_twinread`；指令 `slug-twinread`。
-- `src/` 版面，Python `>=3.12`（Django 6 需要 3.12 以上）。執行期相依只有 `python-slugify`、`django`、`markdown`、`pymdown-extensions`，其餘只用標準函式庫。
-- 用 uv 管理：`uv run pytest` 要能直接跑。驗收值是用 `[tool.uv] constraint-dependencies` 釘住的版本實測的：`python-slugify==9.2.1`、`django==6.1.4`、`markdown==3.11.4`、`pymdown-extensions==13.1.2`。
-- 版本號只寫在 `pyproject.toml`（`0.1.0`）。`__version__` 用 `importlib.metadata.version("slug-twinread")` 讀。
-- 檔案（比照 email-twinread）：
-  - `src/slug_twinread/libs.py`：十三個函式庫的轉接、可用性和版本偵測、`--install-js`。
-  - `src/slug_twinread/js_runner.js`：Node 端腳本（以 package data 發布）。
-  - `src/slug_twinread/markdown_input.py`：`--markdown` 抓標題、組合成文件。
-  - `src/slug_twinread/compare.py`：分組、提示、撞號、每個函式庫的統計、報告資料結構。
-  - `src/slug_twinread/cli.py`：argparse、文字與 JSON 輸出、結束碼。
+- PyPI name `slug-twinread`; import name `slug_twinread`; command `slug-twinread`.
+- `src/` layout, Python `>=3.12` (Django 6 requires 3.12 or higher). Runtime dependencies are only `python-slugify`, `django`, `markdown`, and `pymdown-extensions`; everything else uses only the standard library.
+- Managed with uv: `uv run pytest` must run directly. Acceptance values were measured with versions pinned via `[tool.uv] constraint-dependencies`: `python-slugify==9.2.1`, `django==6.1.4`, `markdown==3.11.4`, `pymdown-extensions==13.1.2`.
+- The version number is written only in `pyproject.toml` (`0.1.0`). `__version__` is read using `importlib.metadata.version("slug-twinread")`.
+- Files (following email-twinread):
+  - `src/slug_twinread/libs.py`: adapters for the thirteen libraries, availability and version detection, `--install-js`.
+  - `src/slug_twinread/js_runner.js`: Node-side script (distributed as package data).
+  - `src/slug_twinread/markdown_input.py`: `--markdown` heading extraction and document assembly.
+  - `src/slug_twinread/compare.py`: grouping, notes, collisions, per-library statistics, report data structures.
+  - `src/slug_twinread/cli.py`: argparse, text and JSON output, exit codes.
   - `src/slug_twinread/__init__.py`
-- 已備好的檔案（不要改）：
-  - `tests/titles.txt`：34 行標題（33 個不同標題，`Getting Started` 出現兩次）。
-  - `tests/expected.json`：2026-12-11 實測（Python 3.12.13 與 3.13.13 結果相同；Node v24.16.0），每個標題 × 每個函式庫的結果，錨點類有 `document`、`single`、`base`、`raw` 四種讀法（見「JSON 格式」後的 `expected.json` 說明）。
-  - `measure/`：產生 `expected.json` 的腳本（`measure.py`、`measure.js`、`combine.py`）與 `package.json`。
-- 要新增（實作時）：`tests/package.json`、`tests/package-lock.json`，把測試用 Node 函式庫固定在下面 `--install-js` 那組版本，用 `npm ci --prefix tests --ignore-scripts` 安裝；`.github/workflows/test.yml`、`publish.yml`、`LICENSE`、`.gitignore` 照範本。
+- Pre-prepared files (do not modify):
+  - `tests/titles.txt`: 34 title lines (33 distinct titles; `Getting Started` appears twice).
+  - `tests/expected.json`: measured on 2026-12-11 (Python 3.12.13 and 3.13.13 gave identical results; Node v24.16.0), containing every title × every library result; anchor libraries have four views: `document`, `single`, `base`, and `raw` (see the `expected.json` description after "JSON (`--json`)").
+  - `measure/`: scripts that generated `expected.json` (`measure.py`, `measure.js`, `combine.py`) and `package.json`.
+- To add (during implementation): `tests/package.json`, `tests/package-lock.json`, pinning the test Node libraries to the versions listed under `--install-js` below, installed with `npm ci --prefix tests --ignore-scripts`; `.github/workflows/test.yml`, `publish.yml`, `LICENSE`, `.gitignore` following the template.
 
-## 模式
+## Mode
 
-- 有給 `--mode` 就照用。
-- 沒給 `--mode`：
-  1. 有給 `--libs`，而且名稱全部屬於同一組 → 用那一組。名稱分屬兩組 → 結束碼 3，訊息 `--libs mixes url and anchor libraries; run them separately`。
-  2. 否則有 `--markdown` → `anchor`。
-  3. 否則 → `url`。
-- 給了 `--mode` 而 `--libs` 有另一組的名稱 → 結束碼 3，訊息逐字是 `<name> is a url library; use --mode url` 或 `<name> is an anchor library; use --mode anchor`。
-- `anchor` 模式下，位置參數或 `--file` 的標題含換行（`\n` 或 `\r`）→ 結束碼 3，訊息 `title <N> contains a line break; anchor mode needs single-line titles`（N 從 1 起算）。標題會寫成一行 `# 標題`，換行會把它切成段落或另一個標題。`url` 模式照原字串處理。
+- If `--mode` is given, use it as specified.
+- If `--mode` is not given:
+  1. If `--libs` is given and all names belong to the same group → use that group. If names span both groups → exit code 3, message `--libs mixes url and anchor libraries; run them separately`.
+  2. Otherwise, if `--markdown` is given → `anchor`.
+  3. Otherwise → `url`.
+- If `--mode` is given and `--libs` contains a name from the other group → exit code 3, verbatim message `<name> is a url library; use --mode url` or `<name> is an anchor library; use --mode anchor`.
+- In `anchor` mode, if a title from positional arguments or `--file` contains a line break (`\n` or `\r`) → exit code 3, message `title <N> contains a line break; anchor mode needs single-line titles` (N is 1-indexed). Each title is written as a single line `# <title>`, so a line break would split it into a paragraph or another heading. `url` mode processes the raw string as-is.
 
-**為什麼預設 `url`：** 實測裡，網址 slug 函式拿到的就是原字串，輸入和函式庫收到的東西一對一；錨點產生器拿到的是「Markdown 解析後的標題文字」，同一行字在不同解析器裡就可能不同（34 個標題裡有 5 個，Python-Markdown 和 markdown-it 讀到的標題文字不一樣，例如 `C++ vs C#` 在 Python-Markdown 變成 `C++ vs C`），而且錨點和標題順序有關（重複標題會被加號碼）。使用者只丟一個標題時，最不意外的是 `url`；讀 Markdown 檔時自然是 `anchor`。
+**Why default to `url`:** In measurements, URL slug functions receive the raw string directly, so the input maps one-to-one to what the library receives; anchor generators receive "heading text after Markdown parsing", where the same line of text can be read differently by different parsers (in 5 out of 34 titles, Python-Markdown and markdown-it read different heading text—for example, `C++ vs C#` becomes `C++ vs C` in Python-Markdown), and anchors depend on heading order (duplicate headings get numbered). When a user passes just a single title, `url` is the least surprising; when reading a Markdown file, `anchor` is natural.
 
-## 函式庫
+## Libraries
 
-每個函式庫對每個標題得出一個**結果**（字串，可以是空字串）。每個函式庫先判斷可不可用：可用時附 `version`；不可用就是 `skipped` 並附 `reason`。Python 的四個是必要相依，只有 import 失敗時才 skipped。
+Each library produces one **result** per title (a string, which may be empty). Availability is checked for each library first: if available, attach `version`; if unavailable, mark as `skipped` with a `reason`. The four Python libraries are required dependencies and are marked `skipped` only if import fails.
 
-### `url`（網址 slug）：原字串直接交給函式
+### `url` (URL slugs): raw string passed directly to the function
 
-| 名稱 | 怎麼算 | 版本 |
+| Name | How it is computed | Version |
 |---|---|---|
 | `python-slugify` | `slugify.slugify(s)` | `importlib.metadata.version("python-slugify")` |
-| `django` | `django.utils.text.slugify(s)`（不需要 `settings.configure`） | `importlib.metadata.version("django")` |
-| `django-unicode` | `django.utils.text.slugify(s, allow_unicode=True)` | 同上 |
-| `slugify` | Node：`require("slugify")(s)`（simov/slugify，預設不轉小寫、保留 `'`、`!`、`+`） | 函式庫的 `package.json` |
-| `slugify-strict` | Node：`require("slugify")(s, {lower: true, strict: true})` | 同上 |
-| `@sindresorhus/slugify` | Node：ESM，`(await import(pathToFileURL(resolved))).default(s)` | 同上 |
+| `django` | `django.utils.text.slugify(s)` (does not require `settings.configure`) | `importlib.metadata.version("django")` |
+| `django-unicode` | `django.utils.text.slugify(s, allow_unicode=True)` | Same as above |
+| `slugify` | Node: `require("slugify")(s)` (simov/slugify; by default does not lowercase and keeps `'`, `!`, `+`) | Library's `package.json` |
+| `slugify-strict` | Node: `require("slugify")(s, {lower: true, strict: true})` | Same as above |
+| `@sindresorhus/slugify` | Node: ESM, `(await import(pathToFileURL(resolved))).default(s)` | Same as above |
 
-### `anchor`（標題錨點）：整份清單當成一份 Markdown 文件
+### `anchor` (heading anchors): entire list treated as one Markdown document
 
-先把標題組成一份文件：每個標題寫成 `# ` + 標題（`--markdown` 時保留原本的 `#` 數量），之間用一個空行（`"\n\n".join(...) + "\n"`）。每個產生器把**整份文件**依序處理一次，取每個標題的 `id`，這就是比對用的結果（重複標題的 `_1`、`-1` 是真實行為）。同時也對每個標題單獨組一份只有它的文件再算一次（`single`），放進 JSON 供參考。
+First assemble the titles into a document: write each title as `# ` + title (in `--markdown` mode, preserve the original number of `#`), separated by one blank line (`"\n\n".join(...) + "\n"`). Each generator processes the **entire document** once in order and extracts each heading's `id`; this is the result used for comparison (the `_1` and `-1` suffixes on duplicate headings are real behavior). Also compute each title individually as a document containing only that title (`single`), and include it in JSON for reference.
 
-| 名稱 | 實際用在 | 怎麼算 | 版本 |
+| Name | Used by | How it is computed | Version |
 |---|---|---|---|
-| `python-markdown` | MkDocs 預設 | `markdown.Markdown(extensions=["toc"])`，`convert(文件)` 後依序攤平 `md.toc_tokens`（含 `children`）取 `id` | `markdown` 的版本 |
-| `python-markdown-unicode` | MkDocs 設 `slugify: markdown.extensions.toc.slugify_unicode` | 同上，`extension_configs={"toc": {"slugify": slugify_unicode}}` | 同上 |
-| `pymdownx` | MkDocs 設 `pymdownx.slugs.slugify` | 同上，`slugify=pymdownx.slugs.slugify()`（預設 `case="none"`，**不轉小寫**） | `pymdown-extensions` 的版本 |
-| `pymdownx-lower` | Material for MkDocs 文件建議的寫法 | 同上，`slugify=pymdownx.slugs.slugify(case="lower")` | 同上 |
-| `github-slugger` | GitHub README、Docusaurus | Node：`new MarkdownIt()` 解析文件，每個 `heading_open` 後面那個 `inline` token 的 children 裡，`text` 和 `code_inline` 的 `content` 串起來當標題文字；整份文件共用一個 `new GithubSlugger()`，依序 `slug(文字)` | `github-slugger` 的版本 |
-| `markdown-it-anchor` | 直接用 markdown-it 的網站 | Node：`new MarkdownIt().use(anchor)`（全預設），`parse` 後讀每個 `heading_open` 的 `id` 屬性 | `markdown-it-anchor` 的版本 |
-| `mdit-vue` | VitePress 預設 | Node：`new MarkdownIt().use(anchor, {slugify})`，`slugify` 來自 `@mdit-vue/shared`（ESM） | `@mdit-vue/shared` 的版本 |
+| `python-markdown` | MkDocs default | `markdown.Markdown(extensions=["toc"])`, after `convert(doc)` flatten `md.toc_tokens` (including `children`) in order and take `id` | `markdown` version |
+| `python-markdown-unicode` | MkDocs with `slugify: markdown.extensions.toc.slugify_unicode` | Same as above, `extension_configs={"toc": {"slugify": slugify_unicode}}` | Same as above |
+| `pymdownx` | MkDocs with `pymdownx.slugs.slugify` | Same as above, `slugify=pymdownx.slugs.slugify()` (default `case="none"`, **does not lowercase**) | `pymdown-extensions` version |
+| `pymdownx-lower` | Recommended setting in Material for MkDocs docs | Same as above, `slugify=pymdownx.slugs.slugify(case="lower")` | Same as above |
+| `github-slugger` | GitHub README, Docusaurus | Node: parse the document with `new MarkdownIt()`; for the `inline` token following each `heading_open`, concatenate the `content` of `text` and `code_inline` tokens in its children as the heading text; share one `new GithubSlugger()` across the whole document and call `slug(text)` in order | `github-slugger` version |
+| `markdown-it-anchor` | Sites using markdown-it directly | Node: `new MarkdownIt().use(anchor)` (all defaults), after `parse` read the `id` attribute of each `heading_open` | `markdown-it-anchor` version |
+| `mdit-vue` | VitePress default | Node: `new MarkdownIt().use(anchor, {slugify})`, with `slugify` from `@mdit-vue/shared` (ESM) | `@mdit-vue/shared` version |
 
-`github-slugger`、`markdown-it-anchor`、`mdit-vue` 都還需要 `markdown-it`；找不到 `markdown-it` 時這三個 skipped，reason `not installed: markdown-it (run slug-twinread --install-js, or run from a project that has it)`。
+`github-slugger`, `markdown-it-anchor`, and `mdit-vue` also require `markdown-it`; when `markdown-it` cannot be found, these three are skipped with reason `not installed: markdown-it (run slug-twinread --install-js, or run from a project that has it)`.
 
-**每個標題的 `base`（判斷空字串和撞號用）：**
-- Python 四個：`slugify函式(html.unescape(token["name"]), "-")`，`token` 是 `toc_tokens` 裡對應的項目。Python-Markdown 的 `unique()` 會把空字串改成 `_1`、`_2`…，所以 `id` 看不出是空的，要看 `base`。
-- Node 三個：單獨算（`single`）的結果。
+**Each title's `base` (for detecting empty strings and collisions):**
+- Four Python libraries: `slugify_fn(html.unescape(token["name"]), "-")`, where `token` is the corresponding entry in `toc_tokens`. Python-Markdown's `unique()` turns empty strings into `_1`, `_2`, ..., so `id` does not reveal that it was empty; `base` must be checked.
+- Three Node libraries: the result computed individually (`single`).
 
-### `@mdit-vue/shared` 收不收：收，名稱 `mdit-vue`
+### Whether to include `@mdit-vue/shared`: yes, named `mdit-vue`
 
-理由（12-11 實測，34 個標題、整份文件）：
-1. 它是 VitePress 預設的錨點 slugify，是「文件從 MkDocs 搬到 VitePress」情境的另一端，不收就答不了「搬到 VitePress 會斷幾個錨點」。
-2. 結果和其他產生器差很多，不能用別的代替：和 `markdown-it-anchor` 預設只有 14 個相同（解碼後），和 `github-slugger` 16 個，和 `python-markdown-unicode` 16 個。它的特殊行為包括：NFKD 後去掉重音但保留中日韓文字（`C'est déjà l'été` → `c-est-deja-l-ete`）、保留 emoji（`🎉🚀✨` → `🎉🚀✨`）、數字開頭加底線（`2026` → `_2026`）、全形英數轉半形（`ＡＰＩ　設定１２３` → `api-設定123`）、括號變成連字號（`API 參考（v2）` → `api-參考-v2`）。
-3. 成本小：多一個 npm 套件（加上它帶的 `@mdit-vue/types`），而且本來就要裝 `markdown-it`。
+Reasons (12-11 measurement, 34 titles, full document):
+1. It is VitePress's default anchor slugify and the other side of the "migrating docs from MkDocs to VitePress" scenario; without it, the tool cannot answer "how many anchors break when migrating to VitePress".
+2. Its results differ substantially from other generators and cannot be substituted by another: compared with `markdown-it-anchor` default, only 14 match (after decoding), 16 match `github-slugger`, and 16 match `python-markdown-unicode`. Its distinctive behaviors include: NFKD normalization stripping diacritics while keeping CJK characters (`C'est déjà l'été` → `c-est-deja-l-ete`), keeping emoji (`🎉🚀✨` → `🎉🚀✨`), prepending an underscore to leading digits (`2026` → `_2026`), converting fullwidth alphanumeric characters to halfwidth (`ＡＰＩ　設定１２３` → `api-設定123`), and turning parentheses into hyphens (`API 參考（v2）` → `api-參考-v2`).
+3. Low cost: one extra npm package (plus `@mdit-vue/types` that it pulls in), and `markdown-it` is installed anyway.
 
-限制（寫進 README）：工具不裝 VitePress，只重現「markdown-it 預設 + markdown-it-anchor + @mdit-vue/shared slugify」這個組合；VitePress 另外開了 `html: true` 和其他外掛（emoji 短碼等），標題裡有 HTML 或 `:emoji:` 短碼時結果可能不同。版本欄顯示的是 `@mdit-vue/shared` 的版本，不是 VitePress 的。
+Limitations (document in README): the tool does not install VitePress; it only reproduces the combination "markdown-it default + markdown-it-anchor + @mdit-vue/shared slugify". VitePress additionally enables `html: true` and other plugins (emoji shortcodes, etc.), so results may differ when headings contain HTML or `:emoji:` shortcodes. The version column displays the version of `@mdit-vue/shared`, not VitePress.
 
-### 錨點的近似方式與限制
+### Anchor approximations and limitations
 
-| 產生器 | 工具做法 | 和真實環境一致嗎 |
+| Generator | Tool approach | Matches real environment? |
 |---|---|---|
-| Python 四個 | 真的跑 Python-Markdown 的 `toc` 擴充（它先把標題渲染成 HTML、去掉標籤、還原實體，再 slugify，再 `unique()`） | 和只開 `toc` 的 Python-Markdown 一致。MkDocs 預設還開了 `attr_list` 等擴充，`{#id}` 這類寫法不在範圍內 |
-| `github-slugger` | 用 markdown-it 預設設定（CommonMark，`html: false`）渲染，取 `text` 和 `code_inline` 文字，再交給 github-slugger | **近似**。GitHub 用 cmark-gfm 渲染後取標題文字。已知會不同：行內 HTML（工具當成純文字，GitHub 會去掉標籤，例如 `<kbd>Ctrl</kbd>`）、`:emoji:` 短碼（GitHub 先換成 emoji）、GFM 自動連結。GitHub 的 HTML `id` 有 `user-content-` 前綴，但網址片段不用寫前綴，工具比的是片段。Docusaurus 用 MDX 解析，同樣是近似 |
-| `markdown-it-anchor` | 真的跑 markdown-it + 外掛，全預設 | 和全預設的 markdown-it 一致 |
-| `mdit-vue` | 見上一節 | 近似 VitePress |
+| Four Python libraries | Actually runs Python-Markdown's `toc` extension (renders the heading to HTML, strips tags, unescapes entities, slugifies, then calls `unique()`) | Matches Python-Markdown with only `toc` enabled. MkDocs also enables extensions such as `attr_list` by default; syntax like `{#id}` is out of scope |
+| `github-slugger` | Renders with markdown-it default settings (CommonMark, `html: false`), extracts `text` and `code_inline` text, and passes it to github-slugger | **Approximate**. GitHub renders with cmark-gfm before extracting heading text. Known differences: inline HTML (the tool treats it as plain text; GitHub strips tags, e.g. `<kbd>Ctrl</kbd>`), `:emoji:` shortcodes (GitHub replaces them with emoji first), GFM autolinks. GitHub's HTML `id` has a `user-content-` prefix, but URL fragments omit the prefix and the tool compares fragments. Docusaurus parses with MDX, so it is likewise approximate |
+| `markdown-it-anchor` | Actually runs markdown-it + plugin, all defaults | Matches markdown-it with all defaults |
+| `mdit-vue` | See previous section | Approximate for VitePress |
 
-實測裡 Markdown 解析造成的差別（12-11）：
-- 行內語法：`Use \`npm install\` first`、`**粗體** 標題`、`[連結](x) 說明` 三個標題，各產生器拿到的是解析後的文字（`Use npm install first`、`粗體 標題`、`連結 說明`）。如果把原字串直接交給 slug 函式（`raw`），`[連結](x) 說明` 在 7 個產生器裡都會不同（例如 `github-slugger` 會是 `連結x-說明`，實際是 `連結-說明`）。這就是為什麼工具在 `anchor` 模式一定先組成 Markdown 文件再算。
-- Python-Markdown 和 markdown-it 讀到的標題文字有 5 個不同：Python-Markdown 會把行尾的 `#` 一律當成結尾符號（`C++ vs C#` → `C++ vs C`；CommonMark 規定前面要有空白才算），會把連續空白和全形空白 U+3000 變成一個半形空白（`ＡＰＩ　設定１２３`、`  spaces  and--dashes  `），`&` 在 toc 的 `name` 裡是 `&amp;`（slugify 前會還原，不影響結果）。
+Differences caused by Markdown parsing in measurements (12-11):
+- Inline syntax: for the three titles `Use \`npm install\` first`, `**粗體** 標題`, and `[連結](x) 說明`, each generator receives the parsed text (`Use npm install first`, `粗體 標題`, `連結 說明`). If the raw string were passed directly to the slug function (`raw`), `[連結](x) 說明` would differ in all 7 generators (for example, `github-slugger` would produce `連結x-說明`, whereas the actual result is `連結-說明`). This is why the tool always assembles a Markdown document first in `anchor` mode.
+- Python-Markdown and markdown-it read different heading text for 5 titles: Python-Markdown treats any trailing `#` at the end of a line as a closing marker (`C++ vs C#` → `C++ vs C`; CommonMark requires preceding whitespace), collapses consecutive whitespace and fullwidth space U+3000 into a single ASCII space (`ＡＰＩ　設定１２３`, `  spaces  and--dashes  `), and stores `&` in toc `name` as `&amp;` (unescaped before slugifying, so it does not affect the result).
 
-## 比對
+## Comparison
 
-每個標題分開比，只看可用的函式庫（skipped 的不算）。
+Each title is compared separately, considering only available libraries (skipped ones are excluded).
 
-1. **比對值**：`url` 模式是函式的結果字串。`anchor` 模式是整份文件裡的 `id`；`markdown-it-anchor` 的值先做百分比解碼（`urllib.parse.unquote(v, errors="strict")`，UTF-8），其他函式庫的值不解碼（它們不會輸出百分比編碼）。
-2. **分組**：比對值完全相同（區分大小寫、逐字元比較，不做 Unicode 正規化）的函式庫一組。只有一組是 `same`，兩組以上是 `differ`。
-3. **空字串**：`url` 模式是結果為 `""`；`anchor` 模式是 `base` 為 `""`（Python-Markdown 會顯示成 `_N`，github-slugger 第二個空的會顯示成 `-1`，都算空）。
-4. **撞號**：同一個函式庫裡，兩個**不同**的輸入（字串不相等）得到相同的非空比對值（`anchor` 模式用 `base` 比，`markdown-it-anchor` 一樣先解碼）。
-   - `url` 模式是對稱的：每個標題都列出和它撞號的其他標題（依輸入順序，不重複）。
-   - `anchor` 模式只標在後出現的那個（先出現的拿到乾淨的 id，後面的被加號碼）。
-   - 完全相同的標題重複出現：`url` 模式不標；`anchor` 模式標 `repeat`（產生器會加號碼）。
-   - 空字串不算撞號（所有空字串本來就互撞，已經用「空字串」標出）。
-5. **百分比編碼的呈現**：分組和文字輸出都用解碼後的值，另外加一行提示寫出原始的編碼值。理由：解碼只為了分組，不代表連結一定有效。HTML 規格找片段目標時，先用原始片段比 `id`，找不到再用百分比解碼後的**片段**比（`id` 本身不解碼）；`#安裝與設定` 這種連結會被瀏覽器編碼成 `%E5...`，所以找得到 `id="%E5%AE%89%E8%A3%9D%E8%88%87%E8%A8%AD%E5%AE%9A"`，但 `#c++` 找不到 `id="c%2B%2B"`（只有 `#c%2B%2B` 找得到）。README 要說明：建立對照表時用 JSON `results` 裡的真正 id。但 `+`、`,`、`&` 這類符號不同：`markdown-it-anchor` 把 `C++` 編成 `c%2B%2B`，解碼後是 `c++`，和其他產生器的 `c-c` 仍然不同，照樣分到不同組。JSON 同時保留原始值和解碼值。
+1. **Comparison value**: in `url` mode, the function's result string. In `anchor` mode, the `id` in the full document; `markdown-it-anchor`'s value is percent-decoded first (`urllib.parse.unquote(v, errors="strict")`, UTF-8), while other libraries' values are not decoded (they do not output percent-encoding).
+2. **Grouping**: libraries with identical comparison values (case-sensitive, character-by-character comparison, no Unicode normalization) form one group. One group is `same`; two or more groups is `differ`.
+3. **Empty string**: in `url` mode, the result is `""`; in `anchor` mode, `base` is `""` (Python-Markdown displays `_N`, and github-slugger displays `-1` for the second empty one; both count as empty).
+4. **Collision**: within the same library, two **different** inputs (unequal strings) produce the same non-empty comparison value (in `anchor` mode, compare using `base`, decoding `markdown-it-anchor` first as above).
+   - `url` mode is symmetric: each title lists the other titles it collides with (in input order, without duplicates).
+   - `anchor` mode marks only the later occurrence (the earlier one gets the clean id; later ones get a suffix).
+   - Identical titles appearing multiple times: not marked in `url` mode; marked as `repeat` in `anchor` mode (generators append a number).
+   - Empty strings do not count as collisions (all empty strings inherently collide with each other and are already flagged as "empty").
+5. **Presentation of percent-encoding**: grouping and text output use the decoded value, with an additional note line showing the raw encoded value. Reason: decoding is only for grouping and does not guarantee that a link will work. When resolving a fragment target under the HTML spec, the browser first matches the raw fragment against `id`, and if not found, matches the percent-decoded **fragment** (`id` itself is not decoded); a link like `#安裝與設定` gets encoded by the browser to `%E5...`, so it matches `id="%E5%AE%89%E8%A3%9D%E8%88%87%E8%A8%AD%E5%AE%9A"`, whereas `#c++` cannot find `id="c%2B%2B"` (only `#c%2B%2B` finds it). README must explain: use the real id in JSON `results` when building a mapping table. Symbols like `+`, `,`, and `&` behave differently: `markdown-it-anchor` encodes `C++` as `c%2B%2B`, which decodes to `c++`, still different from other generators' `c-c`, so it is still placed in a separate group. JSON keeps both the raw value and the decoded value.
 
-### 提示
+### Notes
 
-成立的依下表順序全部列出（`same` 時也要列，空字串的標題常常所有函式庫都同意是空的）。
+All applicable notes are listed in the order of the table below (including on `same`, since empty-string titles are often empty across all libraries).
 
-| 代碼 | 模式 | 條件 | 說明文字 |
+| Code | Mode | Condition | Message |
 |---|---|---|---|
-| `empty` | 兩種 | 有函式庫是空字串 | `empty slug in <函式庫，標準順序>` |
-| `numbered` | anchor | `empty` 的函式庫裡有 Python 四個之一 | `Python-Markdown turns an empty slug into _1, _2, ... by position in the document, so this anchor changes when a heading that also gets a number is added above it` |
-| `collision` | 兩種 | 撞號；和同一組其他標題撞號的函式庫合成一行，依第一個函式庫的標準順序排 | url：`same slug as "<標題>", "<標題>" in <函式庫>`；anchor：同上再加 `: the anchor gets a suffix` |
-| `repeat` | anchor | 前面有完全相同的標題，而且至少一個函式庫在整份文件裡的 id 和單獨算的 `single` 不同 | `same title as an earlier heading: the anchor gets a suffix in <id 和 single 不同的函式庫，標準順序>`（同樣顯示成 `Foo` 的 `## Foo ##  ` 和 `## Foo`，Python-Markdown 讀成不同文字，不會加號碼，就不列） |
-| `percent_encoded` | anchor | `markdown-it-anchor` 的原始值和解碼值不同 | `markdown-it-anchor writes this id percent-encoded: <原始值>` |
-| `heading_text` | anchor | Python-Markdown（`html.unescape(token["name"])`）和 markdown-it 讀到的標題文字不同 | `Python-Markdown reads the heading text as "<文字>", markdown-it as "<文字>"` |
-| `markdown_text` | anchor | 上一條不成立，且 markdown-it 有跑（有它的標題文字）而且和 `title.strip()` 不同；只跑 Python 產生器時不出現 | `heading text after Markdown: "<文字>"` |
+| `empty` | Both | At least one library has an empty string | `empty slug in <libraries, canonical order>` |
+| `numbered` | anchor | At least one of the four Python libraries is in `empty` | `Python-Markdown turns an empty slug into _1, _2, ... by position in the document, so this anchor changes when a heading that also gets a number is added above it` |
+| `collision` | Both | Collision; libraries colliding with the same set of other titles are merged into one line, ordered by the first library in canonical order | url: `same slug as "<title>", "<title>" in <libraries>`; anchor: same plus `: the anchor gets a suffix` |
+| `repeat` | anchor | An identical title appeared earlier, and at least one library's `id` in the full document differs from its `single` result | `same title as an earlier heading: the anchor gets a suffix in <libraries where id differs from single, canonical order>` (`## Foo ##  ` and `## Foo`, which both display as `Foo`, are read as different text by Python-Markdown and do not get numbered, so it is not listed) |
+| `percent_encoded` | anchor | `markdown-it-anchor`'s raw value differs from its decoded value | `markdown-it-anchor writes this id percent-encoded: <raw value>` |
+| `heading_text` | anchor | Heading text read by Python-Markdown (`html.unescape(token["name"])`) differs from markdown-it | `Python-Markdown reads the heading text as "<text>", markdown-it as "<text>"` |
+| `markdown_text` | anchor | Previous note does not hold, and markdown-it ran (has its heading text) and it differs from `title.strip()`; does not appear when running only Python generators | `heading text after Markdown: "<text>"` |
 
-### 每個函式庫的統計
+### Per-library statistics
 
-至少 2 個標題、而且有任何空字串或撞號時才印。每個有空字串或撞號的函式庫一行（標準順序）：空字串的標題數、捲入撞號的標題數（`url` 模式兩邊都算；`anchor` 模式只算後出現的那個）。
+Printed only when there are at least 2 titles and at least one empty string or collision. One line per library with any empty string or collision (in canonical order): count of empty-string titles, and count of titles involved in collisions (in `url` mode, both sides are counted; in `anchor` mode, only the later occurrence is counted).
 
-## 結束碼
+## Exit Codes
 
-| 碼 | 意思 |
+| Code | Meaning |
 |---|---|
-| 0 | 至少 2 個函式庫可用，每個標題都是 `same`，而且沒有空字串、沒有撞號（`repeat` 不算問題） |
-| 1 | 至少 2 個函式庫可用，而且至少一個標題是 `differ`、或有空字串、或有撞號 |
-| 2 | 可用的函式庫少於 2 個，無法比對 |
-| 3 | 參數錯誤：沒有標題（而且沒有 `--install-js`）、`anchor` 模式的標題含換行、命令列參數不是合法 UTF-8、`--libs` 有空的名稱、`--file` 或 `--markdown` 讀不到、`--markdown` 檔裡沒有任何 ATX 標題、`--markdown` 和位置參數或 `--file` 一起用、`--libs` 有不認得的名稱或和模式不符或混了兩組、`--install-js` 失敗。argparse 的錯誤也要回 3，不是 2 |
+| 0 | At least 2 libraries available, every title is `same`, and there are no empty strings and no collisions (`repeat` does not count as an issue) |
+| 1 | At least 2 libraries available, and at least one title is `differ`, or there is an empty string, or there is a collision |
+| 2 | Fewer than 2 libraries available; cannot compare |
+| 3 | Argument error: no titles (and no `--install-js`), a title in `anchor` mode contains a line break, a command-line argument is not valid UTF-8, `--libs` contains an empty name, `--file` or `--markdown` cannot be read, `--markdown` file contains no ATX headings, `--markdown` is combined with positional arguments or `--file`, `--libs` contains an unrecognized name or mismatches the mode or mixes both groups, or `--install-js` fails. argparse errors must also return 3, not 2 |
 
 ## `--markdown`
 
-- 檔案用 UTF-8 讀（有 BOM 就去掉），`\r\n` 當成 `\n`。
-- 第一行是 `---` 時，到下一個 `---` 或 `...` 為止是 front matter，跳過。
-- 圍欄程式碼區塊：行首 0–3 個空白後接 3 個以上的 `` ` `` 或 `~` 開始，遇到同一種字元、長度不少於開頭的行結束（檔案結尾也算結束）。區塊內不抓。
-- 標題：符合 `^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$` 的行。組文件時用原本的 `#` 數量和去掉前導空白的整行；顯示用的標題是第二組，去掉 CommonMark 的結尾序列（`[ \t]+#+$`，或整段只有 `#`）。
-- 只抓頂層的標題：清單項目（含項目內縮排的續行）、HTML 區塊（CommonMark 第 1–6 種，含 `<!-- -->` 註解）裡的行不抓；引言區塊的行以 `>` 開頭，本來就不符合。
-- 抽出標題後再組文件，所以 id 是近似值：依賴頁面其他部分的東西會遺失，例如 `# [Go][r]` 加上 `[r]: /path`，完整頁面是 `go`，工具是 `gor`（寫進 README 和 SKILL）。
-- 限制（寫進 README）：不抓 setext 標題（`===`／`---` 底線）、HTML 標題（`<h2>`）、在清單或引言區塊裡的標題、HTML 區塊裡的行、MDX 元件；不認得自訂 id（`{#custom-id}`，會被當成標題文字的一部分）；Docusaurus 的 `toc_max_heading_level` 這類設定不影響 id，所以不處理。
+- Read the file as UTF-8 (strip BOM if present), treating `\r\n` as `\n`.
+- If the first line is `---`, skip front matter up to the next `---` or `...`.
+- Fenced code blocks: open with 0–3 leading spaces followed by 3 or more `` ` `` or `~`, and close at a line with the same character of at least the opening length (end of file also closes the block). Do not extract headings inside blocks.
+- Headings: lines matching `^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$`. When assembling the document, use the original `#` count and the full line with leading spaces stripped; the displayed title is group 2 with CommonMark's closing sequence stripped (`[ \t]+#+$`, or the entire string if it consists only of `#`).
+- Extract only top-level headings: do not extract lines inside list items (including indented continuation lines inside items) or HTML blocks (CommonMark types 1–6, including `<!-- -->` comments); blockquote lines start with `>` and already do not match.
+- Because headings are extracted and reassembled into a document, ids are approximate: things depending on other parts of the page are lost—for example, `# [Go][r]` with `[r]: /path` produces `go` on the full page, while the tool produces `gor` (document in README and SKILL).
+- Limitations (document in README): does not extract setext headings (`===`/`---` underlines), HTML headings (`<h2>`), headings inside lists or blockquotes, lines inside HTML blocks, or MDX components; does not recognize custom ids (`{#custom-id}` is treated as part of the heading text); settings such as Docusaurus's `toc_max_heading_level` do not affect ids and are not handled.
 
-## 輸出
+## Output
 
-### 標題與值的寫法
+### Formatting of titles and values
 
-文字輸出裡，標題和結果原樣印出；但如果頭尾有空白，或含 Unicode 類別 `Cc`、`Cf` 的字元，就改成用雙引號包起來：`Cc`、`Cf` 字元寫成 `\uXXXX`（小寫 4 位十六進位；U+FFFF 以上的字元寫成兩個 UTF-16 surrogate，例如 U+E0001 是 `\udb40\udc01`），`"` 和 `\` 前面加 `\`。空字串印成 `""`。提示文字裡引用的標題一律用雙引號包（同樣的跳脫規則）。JSON 輸出一律是原值。
+In text output, titles and results are printed as-is; however, if a string has leading or trailing whitespace, or contains characters in Unicode categories `Cc` or `Cf`, wrap it in double quotes: format `Cc` and `Cf` characters as `\uXXXX` (lowercase 4-digit hex; characters above U+FFFF as two UTF-16 surrogates, e.g. U+E0001 as `\udb40\udc01`), and prefix `"` and `\` with `\`. Empty strings are printed as `""`. Titles quoted inside note messages are always wrapped in double quotes (with the same escaping rules). JSON output always uses raw values.
 
-### 文字（預設）
+### Text (default)
 
-格式：
-- 第 1 行 `slug-twinread <版本>`，第 2 行 `mode: url` 或 `mode: anchor`，第 3 行 `checked by:`（每個函式庫 `名稱 版本`，標準順序，變體也各寫一次），第 4 行 `skipped:`（`名稱 (reason)`，逗號分隔；沒有就 `none`），空一行。
-- 每個標題一段，段與段之間空一行：
-  - `differ`：`DIFF  <標題>  <組數> different results from <N>`，接著每組一行 `  <值>  <- <函式庫，標準順序>`；組的順序依各組第一個函式庫的標準順序。
-  - `same`：`SAME  <標題>  <值> from all <N>`。
-  - 然後每個提示一行 `  note: <說明文字>`。
-  - N 是可用的函式庫數。
-- 每個函式庫的統計（若有）：`per library:`，每行 `  <名稱靠左補到最長名稱的寬度>  <E> empty, <C> in collisions`，之後空一行。
-- 最後一行 `K of M titles slugged differently.`（K 是 `differ` 的標題數，M 是標題數，含重複的）。
+Format:
+- Line 1: `slug-twinread <version>`, line 2: `mode: url` or `mode: anchor`, line 3: `checked by:` (each library as `<name> <version>`, canonical order, with variants listed separately), line 4: `skipped:` (`<name> (<reason>)`, comma-separated; `none` if none), followed by a blank line.
+- One block per title, with a blank line between blocks:
+  - `differ`: `DIFF  <title>  <group count> different results from <N>`, followed by one line per group `  <value>  <- <libraries, canonical order>`; groups are ordered by the canonical order of each group's first library.
+  - `same`: `SAME  <title>  <value> from all <N>`.
+  - Then one line per note: `  note: <message>`.
+  - N is the number of available libraries.
+- Per-library statistics (if any): `per library:`, each line `  <name left-aligned, padded to the longest name width>  <E> empty, <C> in collisions`, followed by a blank line.
+- Final line: `K of M titles slugged differently.` (K is the number of `differ` titles; M is the number of titles, including duplicates).
 
-完整範例一（2026-12-11 實測值；所有函式庫都可用）：
+Full example 1 (2026-12-11 measured values; all libraries available):
 
 `slug-twinread "台灣 AI 工具 2026" "C'est déjà l'été" "Hello World!" "Hello, World" "日本語のタイトル" 2026`
 
@@ -238,9 +238,9 @@ per library:
 5 of 6 titles slugged differently.
 ```
 
-結束碼 1。
+Exit code 1.
 
-完整範例二（`anchor`，實測值）：
+Full example 2 (`anchor`, measured values):
 
 `slug-twinread --mode anchor 安裝與設定 "API 參考（v2）" "C++ / C# 範例" "Getting Started" "Getting Started" "Hello World!" "Hello, World"`
 
@@ -307,9 +307,9 @@ per library:
 7 of 7 titles slugged differently.
 ```
 
-（上面兩段是用 `measure/render_example.py` 從實測值產生的；測試要逐字比對，`checked by:` 那行除外。）
+(The two examples above were generated from measured values with `measure/render_example.py`; tests must match them verbatim, except for the `checked by:` line.)
 
-### JSON（`--json`）
+### JSON (`--json`)
 
 ```json
 {
@@ -331,79 +331,79 @@ per library:
 }
 ```
 
-- 一律以 UTF-8 寫到 stdout（不受 `PYTHONIOENCODING`、locale 影響）。不是合法 UTF-8 的命令列參數在入口就回結束碼 3。
-- `libraries` 照標準順序（只列該模式的），`status` 是 `ok` 或 `skipped`。
-- 可用的函式庫少於 2 個（結束碼 2）時，`inputs` 仍列出每一個輸入和可用函式庫的結果、空字串與撞號，`status` 一律是 `not_compared`（0 個可用時 `results`、`groups` 是空的）；`summary.inputs` 是實際的輸入數，`summary.differ` 是 0。文字輸出只印前 4 行。
-- `results`：每個可用函式庫的原始結果（`anchor` 是整份文件裡的 `id`）。`decoded`：只有解碼後不同的才列。`groups[].value` 是比對值（解碼後）。
-- `empty`、`collisions[].libs` 照標準順序；`collisions[].with` 照輸入順序。沒有時是空陣列。
-- `single`、`heading_text` 只在 `anchor` 模式出現（`url` 模式不寫這兩個鍵）。
-- `per_library` 每個可用函式庫都列（含 0）。`summary.empty` 是至少一個函式庫為空字串的標題數；`summary.collisions` 是有 `collision` 提示的標題數。
+- Always write to stdout as UTF-8 (unaffected by `PYTHONIOENCODING` or locale). Command-line arguments that are not valid UTF-8 return exit code 3 at entry.
+- `libraries` is in canonical order (listing only libraries for that mode); `status` is `ok` or `skipped`.
+- When fewer than 2 libraries are available (exit code 2), `inputs` still lists every input along with the available library's results, empty strings, and collisions, with `status` always set to `not_compared` (when 0 libraries are available, `results` and `groups` are empty); `summary.inputs` is the actual input count, and `summary.differ` is 0. Text output prints only the first 4 lines.
+- `results`: raw result from each available library (`anchor` uses the `id` in the full document). `decoded`: included only when decoding produces a different value. `groups[].value` is the comparison value (after decoding).
+- `empty` and `collisions[].libs` are in canonical order; `collisions[].with` is in input order. Empty arrays when none.
+- `single` and `heading_text` appear only in `anchor` mode (these two keys are omitted in `url` mode).
+- `per_library` lists every available library (including 0s). `summary.empty` is the number of titles that are empty in at least one library; `summary.collisions` is the number of titles that have a `collision` note.
 
-### `tests/expected.json` 的結構（已備好）
+### Structure of `tests/expected.json` (pre-prepared)
 
-`versions`、`python`、`node`、`titles`（34 個，依 `tests/titles.txt` 順序）、`heading_text`（`python-markdown` 與 `markdown-it` 各一個陣列）、`url`（每個函式庫一個陣列）、`anchor`（每個函式庫有四個陣列：`document` 是整份文件依序處理的 id；`single` 是單獨一份文件的 id；`base` 是判斷空字串用的值；`raw` 是把原字串直接交給 slug 函式的結果，只供說明 Markdown 解析的影響，工具不輸出）。
+`versions`, `python`, `node`, `titles` (34 items, in `tests/titles.txt` order), `heading_text` (one array each for `python-markdown` and `markdown-it`), `url` (one array per library), `anchor` (four arrays per library: `document` is the id from processing the full document sequentially; `single` is the id from a single-heading document; `base` is the value used to detect empty strings; `raw` is the result of passing the raw string directly to the slug function, only to illustrate the effect of Markdown parsing and not output by the tool).
 
-## Node 端
+## Node Side
 
-- 開一個 `node js_runner.js` 子行程（不要用 shell），環境變數照抄目前的環境。從 stdin 傳 JSON：模式、標題清單、組好的 Markdown 文件、要跑的 JS 函式庫、搜尋路徑。從 stdout 讀 JSON：每個函式庫的版本與路徑（或找不到的原因），以及結果（`anchor` 模式含 `document`、`single`、`heading_text`）。
-- 找函式庫：`require.resolve(name, {paths: [process.cwd(), 快取資料夾]})`。**目前資料夾優先**，因為使用者專案裡裝的版本才是他們實際在跑的。ESM 套件（`@sindresorhus/slugify`、`github-slugger`、`@mdit-vue/shared`）解析到路徑後用 `import(pathToFileURL(resolved).href)` 載入（12-11 確認三個都能被 `require.resolve` 找到）。版本從解析到的檔案往上找，第一個 `name` 等於函式庫名稱的 `package.json`。`slugify` 和 `slugify-strict` 是同一個套件；`markdown-it` 只解析一次，三個錨點產生器共用。測試要能把搜尋路徑指到 `tests/`。
-- 找不到 `node`：JS 函式庫都 skipped，reason `node not found`。找不到某個套件：reason `not installed (run slug-twinread --install-js, or run from a project that has it)`。
-- 子行程逾時 60 秒，逾時就 JS 函式庫都 skipped，reason `node timed out`。
+- Spawn one `node js_runner.js` subprocess (without a shell), copying the current environment variables. Pass JSON on stdin: mode, title list, assembled Markdown document, JS libraries to run, and search paths. Read JSON from stdout: each library's version and path (or reason if not found), plus results (`anchor` mode includes `document`, `single`, and `heading_text`).
+- Finding libraries: `require.resolve(name, {paths: [process.cwd(), cacheDir]})`. **Current directory takes priority**, because the versions installed in the user's project are what they actually run. ESM packages (`@sindresorhus/slugify`, `github-slugger`, `@mdit-vue/shared`) are resolved to a path and loaded via `import(pathToFileURL(resolved).href)` (confirmed on 12-11 that all three can be found by `require.resolve`). Version is found by walking up from the resolved file to the first `package.json` whose `name` equals the library name. `slugify` and `slugify-strict` are the same package; `markdown-it` is resolved once and shared by the three anchor generators. Tests must be able to point the search path to `tests/`.
+- `node` not found: all JS libraries are skipped with reason `node not found`. A package not found: reason `not installed (run slug-twinread --install-js, or run from a project that has it)`.
+- Subprocess timeout is 60 seconds; on timeout, all JS libraries are skipped with reason `node timed out`.
 
 ### `--install-js`
 
-- 快取資料夾：`$XDG_CACHE_HOME/slug-twinread/node`，沒設就 `~/.cache/slug-twinread/node`。
-- 先印出要執行的指令，再執行（不用 shell）：`npm install --prefix <快取資料夾> --ignore-scripts --no-audit --no-fund slugify@1.6.9 @sindresorhus/slugify@4.0.1 github-slugger@2.0.0 markdown-it@15.0.3 markdown-it-anchor@10.1.0 @mdit-vue/shared@4.0.0`。
-- 指令和 npm 的輸出都走 stderr，stdout 只留報告。
-- 成功時，沒有給標題就結束碼 0；有給就接著比對。找不到 `npm`、逾時（120 秒）或安裝失敗就結束碼 3。
+- Cache directory: `$XDG_CACHE_HOME/slug-twinread/node`, or `~/.cache/slug-twinread/node` if unset.
+- Print the command to run first, then execute it (without a shell): `npm install --prefix <cache dir> --ignore-scripts --no-audit --no-fund slugify@1.6.9 @sindresorhus/slugify@4.0.1 github-slugger@2.0.0 markdown-it@15.0.3 markdown-it-anchor@10.1.0 @mdit-vue/shared@4.0.0`.
+- Both the command and npm's output go to stderr; stdout is reserved strictly for the report.
+- On success, exit with code 0 if no titles were given; if titles were given, proceed to compare. If `npm` is not found, times out (120 seconds), or installation fails, exit with code 3.
 
-## 12-11 實測摘要（`tests/titles.txt`，34 個標題）
+## 12-11 Measurement Summary (`tests/titles.txt`, 34 titles)
 
-版本：python-slugify 9.2.1、Django 6.1.4、Markdown 3.11.4、pymdown-extensions 13.1.2（Python 3.12.13，3.13.13 結果相同）；Node v24.16.0：slugify 1.6.9、@sindresorhus/slugify 4.0.1、github-slugger 2.0.0、markdown-it 15.0.3、markdown-it-anchor 10.1.0、@mdit-vue/shared 4.0.0。
+Versions: python-slugify 9.2.1, Django 6.1.4, Markdown 3.11.4, pymdown-extensions 13.1.2 (Python 3.12.13; 3.13.13 produced identical results); Node v24.16.0: slugify 1.6.9, @sindresorhus/slugify 4.0.1, github-slugger 2.0.0, markdown-it 15.0.3, markdown-it-anchor 10.1.0, @mdit-vue/shared 4.0.0.
 
-**`url`（6 個函式庫）：**
-- 34 個裡 28 個結果不同；6 個全部一致（`  spaces  and--dashes  `、`emoji 🎉 party`、`🎉🚀✨`（全部是空字串）、`2026`、`hello world`、`foo-bar baz`）。
-- 空字串：`django` 11 個（所有中日韓、希臘、俄、阿拉伯文標題，加上 emoji 和純符號）、`slugify-strict` 8 個、`slugify` 7 個、`@sindresorhus/slugify` 7 個、`python-slugify` 2 個、`django-unicode` 2 個。`🎉🚀✨` 在六個裡都是空字串。
-- 撞號：`Hello World!`、`Hello, World`、`hello world` 三個在 `python-slugify`、`django`、`django-unicode`、`slugify-strict`、`@sindresorhus/slugify` 都變成 `hello-world`（`slugify` 預設保留大小寫和 `!`，反而沒撞）；`foo_bar baz` 和 `foo-bar baz` 在 `python-slugify`、`@sindresorhus/slugify` 撞成 `foo-bar-baz`。
-- 兩兩相同的標題數（滿分 34）：`django` 對 `slugify-strict` 26、`slugify-strict` 對 `@sindresorhus/slugify` 25、`python-slugify` 對 `django` 16、`slugify`（預設）對 `python-slugify` 只有 6。
-- 其他值得注意：`ＡＰＩ　設定１２３` 在 npm `slugify` 兩種設定都是空字串（全形字不在它的對照表裡），其他函式庫會轉成半形；`!@#$%^&*()` 在 npm `slugify` 變成 `!@dollarpercentand*()`、`@sindresorhus/slugify` 變成 `and`。
+**`url` (6 libraries):**
+- 28 of 34 titles produced different results; 6 were identical across all libraries (`  spaces  and--dashes  `, `emoji 🎉 party`, `🎉🚀✨` (empty in all), `2026`, `hello world`, `foo-bar baz`).
+- Empty strings: `django` 11 (all CJK, Greek, Russian, and Arabic titles, plus emoji and pure punctuation), `slugify-strict` 8, `slugify` 7, `@sindresorhus/slugify` 7, `python-slugify` 2, `django-unicode` 2. `🎉🚀✨` is an empty string in all six.
+- Collisions: `Hello World!`, `Hello, World`, and `hello world` all become `hello-world` in `python-slugify`, `django`, `django-unicode`, `slugify-strict`, and `@sindresorhus/slugify` (`slugify` default keeps case and `!`, so they do not collide); `foo_bar baz` and `foo-bar baz` collide into `foo-bar-baz` in `python-slugify` and `@sindresorhus/slugify`.
+- Pairwise identical titles (out of 34): `django` vs. `slugify-strict` 26, `slugify-strict` vs. `@sindresorhus/slugify` 25, `python-slugify` vs. `django` 16, `slugify` (default) vs. `python-slugify` only 6.
+- Other notable cases: `ＡＰＩ　設定１２３` is empty under both npm `slugify` settings (fullwidth characters are not in its character map), while other libraries convert them to halfwidth; `!@#$%^&*()` becomes `!@dollarpercentand*()` in npm `slugify` and `and` in `@sindresorhus/slugify`.
 
-**`anchor`（7 個產生器，整份文件）：**
-- 34 個裡 34 個至少有一個產生器不同（解碼後比也是 34）；單獨算（`single`）是 32 個。主因是 `pymdownx` 預設不轉小寫、`markdown-it-anchor` 不刪標點。只看 `python-markdown-unicode`、`pymdownx-lower`、`github-slugger` 三個時，34 個裡 10 個不同。
-- 空字串（`base`）：`python-markdown` 12 個（所有非拉丁字母的標題，加上 emoji、純符號、`**粗體** 標題`、`[連結](x) 說明`），在文件裡變成 `_1` 到 `_12`，依出現順序編號——在前面插一個中文標題，後面所有中文標題的錨點都會改變；`python-markdown-unicode`、`pymdownx`、`pymdownx-lower` 各 2 個（`🎉🚀✨`、`!@#$%^&*()`，變成 `_1`、`_2`）；`github-slugger` 2 個（變成 `""` 和 `-1`）；`mdit-vue` 1 個（`!@#$%^&*()` → `""`）；`markdown-it-anchor` 0 個（它只做百分比編碼，什麼都不刪）。
-- 撞號：`Hello World!`、`Hello, World`、`hello world` 在 `python-markdown`、`python-markdown-unicode`、`pymdownx-lower`、`github-slugger`、`mdit-vue` 撞號，後兩個被改成 `hello-world_1`／`hello-world_2`（Python 系）或 `hello-world-1`／`hello-world-2`（JS 系）；`pymdownx` 區分大小寫，只有前兩個撞；`markdown-it-anchor` 都沒撞（`hello-world!`、`hello%2C-world`、`hello-world`）；`mdit-vue` 另外把 `foo_bar baz`、`foo-bar baz` 撞成 `foo-bar-baz`／`foo-bar-baz-1`。
-- 重複標題 `Getting Started`：Python 系加 `_1`，JS 系加 `-1`——就算兩邊 slug 規則一樣，重複標題的錨點也一定不同。
-- 兩兩相同的標題數（整份文件，滿分 34）：`python-markdown-unicode` 對 `pymdownx-lower` 30、`pymdownx-lower` 對 `github-slugger` 27、`python-markdown-unicode` 對 `github-slugger` 24、`github-slugger` 對 `markdown-it-anchor`（解碼後）20、`github-slugger` 對 `mdit-vue` 16、**`python-markdown`（MkDocs 預設）對 `github-slugger` 只有 9**。
-- 百分比編碼：`markdown-it-anchor` 的結果有 24 個含百分比編碼（所有非 ASCII 字元，加上 `&`、`,`、`+`、`#`、`?` 等符號）。
+**`anchor` (7 generators, full document):**
+- 34 of 34 titles differed in at least one generator (still 34 after decoding); computed individually (`single`), 32 differed. The main causes are `pymdownx` not lowercasing by default and `markdown-it-anchor` not removing punctuation. Looking only at `python-markdown-unicode`, `pymdownx-lower`, and `github-slugger`, 10 of 34 differed.
+- Empty strings (`base`): `python-markdown` 12 (all non-Latin titles, plus emoji, pure punctuation, `**粗體** 標題`, and `[連結](x) 說明`), turning into `_1` through `_12` numbered by order of appearance in the document—inserting a Chinese heading above shifts the anchors of all subsequent Chinese headings; `python-markdown-unicode`, `pymdownx`, and `pymdownx-lower` have 2 each (`🎉🚀✨`, `!@#$%^&*()`, becoming `_1`, `_2`); `github-slugger` has 2 (becoming `""` and `-1`); `mdit-vue` has 1 (`!@#$%^&*()` → `""`); `markdown-it-anchor` has 0 (it only percent-encodes and removes nothing).
+- Collisions: `Hello World!`, `Hello, World`, and `hello world` collide in `python-markdown`, `python-markdown-unicode`, `pymdownx-lower`, `github-slugger`, and `mdit-vue`, with the latter two changed to `hello-world_1`/`hello-world_2` (Python family) or `hello-world-1`/`hello-world-2` (JS family); `pymdownx` is case-sensitive, so only the first two collide; `markdown-it-anchor` has no collisions (`hello-world!`, `hello%2C-world`, `hello-world`); `mdit-vue` also collides `foo_bar baz` and `foo-bar baz` into `foo-bar-baz`/`foo-bar-baz-1`.
+- Duplicate heading `Getting Started`: the Python family appends `_1`, while the JS family appends `-1`—even when slug rules are identical on both sides, duplicate headings will always have different anchors.
+- Pairwise identical titles (full document, out of 34): `python-markdown-unicode` vs. `pymdownx-lower` 30, `pymdownx-lower` vs. `github-slugger` 27, `python-markdown-unicode` vs. `github-slugger` 24, `github-slugger` vs. `markdown-it-anchor` (decoded) 20, `github-slugger` vs. `mdit-vue` 16, **`python-markdown` (MkDocs default) vs. `github-slugger` only 9**.
+- Percent-encoding: 24 of `markdown-it-anchor`'s results contain percent-encoding (all non-ASCII characters, plus symbols such as `&`, `,`, `+`, `#`, `?`).
 
-## 測試（驗收條件）
+## Tests (Acceptance Criteria)
 
-全部用 `uv run pytest` 執行；JS 部分先 `npm ci --prefix tests --ignore-scripts`。
+Run everything with `uv run pytest`; for the JS side, run `npm ci --prefix tests --ignore-scripts` first.
 
 - `tests/test_libs.py`
-  - `url`：`expected.json` 的每個標題 × 6 個函式庫，結果和 `url[lib][i]` 完全相同。
-  - `anchor`：把 34 個標題組成一份文件跑一次，7 個產生器的 id 和 `anchor[lib]["document"]` 完全相同；每個標題單獨跑，和 `single` 相同；`base` 也相同；`heading_text` 兩個陣列相同。
-  - Node 函式庫從 `tests/` 找，找不到 `node` 或函式庫時 skip 並寫原因；**環境變數 `CI` 有設時，skip 改成 fail**。
-- `tests/test_compare.py`（合成資料）：分組；百分比解碼後相同要分到同一組、`c%2B%2B` 不能和 `c-c` 同組；空字串（含 Python 的 `_N` 與 github-slugger 的 `-1` 都算空）；`url` 撞號是對稱的、`anchor` 撞號只標後面那個；完全相同的標題在 `url` 不算撞號、在 `anchor` 是 `repeat`；每一種提示成立和不成立各一個例子；每個函式庫的統計；標題與值的寫法（頭尾空白、零寬空白、空字串、引號和反斜線）。
-- `tests/test_markdown_input.py`：清單項目（含續行、項目內圍欄）與 HTML 區塊（含註解）裡的標題不抓；ATX 標題 1–6 級；行首 4 個空白不算；圍欄（`` ``` `` 和 `~~~`，含長度較長的開頭）內的 `#` 不抓；front matter 跳過；setext 不抓；結尾序列 `## Foo ##` 顯示成 `Foo`、`# C#` 顯示成 `C#`；沒有標題時結束碼 3。
-- `tests/test_cli.py`：
-  - 結束碼 0（例如 `slug-twinread 2026 getting-started`：兩個標題在 6 個 url 函式庫全部相同、沒空字串、沒撞號）、1、2（`--libs django`）、3。
-  - 上面兩個文字範例逐字比對（`checked by:` 那行除外）。
-  - 模式推斷：沒給 `--mode` 是 `url`；`--markdown` 是 `anchor`；`--libs python-markdown,github-slugger` 是 `anchor`；`--libs django,github-slugger` 回 3；`--mode url --libs github-slugger` 回 3。
-  - JSON 結構（`url` 模式沒有 `single`、`heading_text`）；`--file -` 從 stdin 讀（含頭尾空白的行要原樣保留，只有空白的行不跳過）；`--libs` 名稱錯誤、`--file` 或 `--markdown` 不存在都回 3；`--markdown` 和位置參數一起用回 3；`--install-js` 失敗時 stdout 是空的。
-- `tests/test_docs.py`：README 的三段 console 範例逐字等於實際輸出（`python tests/test_docs.py --update` 重跑貼上）；SKILL.md front matter 用 YAML 解析後 `description` 完整；sdist 內含 `tests/expected.json`、`titles.txt`、`package.json`、`package-lock.json`、`conftest.py`（`MANIFEST.in`）。
-- `tests/test_cli.py` 另含：Node 搜尋順序（專案版優先於快取版）、Node 逾時 60 秒、npm 逾時／非零結束／成功路徑（無標題回 0、有標題接著比對且 `--json` 可解析）。
-- 判斷 CI 用 `"CI" in os.environ`（有設就算，空字串也算），所有 skip 共用 `tests/conftest.py` 的 `skip_or_fail`。
-- CI 和發布的 workflow 照範本，測試要能在那個環境全部通過、沒有 skip。
+  - `url`: for every title in `expected.json` × 6 libraries, results match `url[lib][i]` exactly.
+  - `anchor`: assemble the 34 titles into one document and run once; all 7 generators' ids match `anchor[lib]["document"]` exactly; run each title individually and match `single`; `base` also matches; both `heading_text` arrays match.
+  - Node libraries are resolved from `tests/`; skip with a reason if `node` or a library is not found; **when the `CI` environment variable is set, turn skips into failures**.
+- `tests/test_compare.py` (synthetic data): grouping; values identical after percent-decoding must be grouped together, while `c%2B%2B` must not be grouped with `c-c`; empty strings (including Python's `_N` and github-slugger's `-1` both counting as empty); `url` collisions are symmetric while `anchor` collisions mark only the later occurrence; identical repeated titles do not count as collisions in `url` and are `repeat` in `anchor`; one triggered and one non-triggered example for every note type; per-library statistics; formatting of titles and values (leading/trailing whitespace, zero-width space, empty string, quotes and backslashes).
+- `tests/test_markdown_input.py`: headings inside list items (including continuation lines and fences inside items) and HTML blocks (including comments) are not extracted; ATX headings levels 1–6; 4 leading spaces do not count; `#` inside fences (`` ``` `` and `~~~`, including longer opening fences) is not extracted; front matter is skipped; setext is not extracted; closing sequences `## Foo ##` display as `Foo`, `# C#` displays as `C#`; exit code 3 when there are no headings.
+- `tests/test_cli.py`:
+  - Exit codes 0 (e.g. `slug-twinread 2026 getting-started`: both titles are identical across all 6 url libraries, with no empty strings and no collisions), 1, 2 (`--libs django`), and 3.
+  - Verbatim comparison against the two text examples above (excluding the `checked by:` line).
+  - Mode inference: no `--mode` gives `url`; `--markdown` gives `anchor`; `--libs python-markdown,github-slugger` gives `anchor`; `--libs django,github-slugger` returns 3; `--mode url --libs github-slugger` returns 3.
+  - JSON structure (`url` mode has no `single` or `heading_text`); `--file -` reads from stdin (lines with leading/trailing whitespace preserved as-is, whitespace-only lines not skipped); invalid `--libs` name and nonexistent `--file` or `--markdown` all return 3; combining `--markdown` with positional arguments returns 3; stdout is empty when `--install-js` fails.
+- `tests/test_docs.py`: the three console examples in README match actual output verbatim (`python tests/test_docs.py --update` reruns and updates them); SKILL.md front matter parses with YAML and has a complete `description`; sdist includes `tests/expected.json`, `titles.txt`, `package.json`, `package-lock.json`, and `conftest.py` (`MANIFEST.in`).
+- `tests/test_cli.py` also includes: Node search order (project version takes priority over cache version), Node 60-second timeout, npm timeout / non-zero exit / success paths (returns 0 with no titles; proceeds to compare with titles and `--json` is parseable).
+- CI detection uses `"CI" in os.environ` (being set counts, even as an empty string); all skips share `skip_or_fail` from `tests/conftest.py`.
+- CI and publish workflows follow the template; tests must all pass in that environment with no skips.
 
-## Agent skill
+## Agent Skill
 
-`skills/slug-twinread/SKILL.md`（英文），frontmatter 有 `name` 和 `description`。內容：
-- 什麼時候用：網站搬遷（Django、WordPress → Next.js 等）前確認網址會不會變；文件從 MkDocs 搬到 Docusaurus 或 VitePress；README 錨點連結在文件網站失效；標題是中文、日文、韓文等非拉丁文字；換 slug 套件或升版。
-- 怎麼跑：`uvx slug-twinread '<title>'`；要比 JS 函式庫先跑一次 `uvx slug-twinread --install-js`，或在已經裝了那些套件的專案資料夾裡執行。搬遷時只比前後兩個用 `--libs`。整份文件用 `--markdown docs/page.md`。
-- 怎麼讀結果、空字串與撞號的提示、結束碼。
-- 修正原則（不判斷誰對）：搬遷前先產生新舊對照表並加轉址；文件網站明確設定 slugify（例如 MkDocs 改用 `slugify_unicode` 或 `pymdownx.slugs.slugify(case="lower")`），不要靠預設值；重要標題加自訂 id；避免同一頁有只差標點或大小寫的標題；MkDocs 預設的 `_N` 錨點不要拿來外部連結。
+`skills/slug-twinread/SKILL.md` (English), with `name` and `description` in frontmatter. Contents:
+- When to use: checking whether URLs will change before migrating a site (Django, WordPress → Next.js, etc.); migrating docs from MkDocs to Docusaurus or VitePress; README anchor links breaking on documentation sites; titles in Chinese, Japanese, Korean, or other non-Latin scripts; switching or upgrading slug packages.
+- How to run: `uvx slug-twinread '<title>'`; to compare JS libraries, run `uvx slug-twinread --install-js` once first, or run inside a project directory that already has those packages installed. Use `--libs` during migration to compare only the before and after libraries. Use `--markdown docs/page.md` for a whole document.
+- How to read results, empty-string and collision notes, and exit codes.
+- Remediation principles (without judging which is right): generate an old-to-new mapping table and add redirects before migrating; explicitly configure slugify on documentation sites (e.g. switch MkDocs to `slugify_unicode` or `pymdownx.slugs.slugify(case="lower")`) instead of relying on defaults; add custom ids to important headings; avoid headings on the same page that differ only in punctuation or case; do not use MkDocs's default `_N` anchors for external links.
 
 ## README
 
-英文。開頭一句話說明，接著用實際執行的輸出示範一個 `url` 例子、一個 `anchor` 例子、一個 `--markdown` 例子（**輸出要貼實際跑出來的，不可以手寫**）；再寫安裝、選項、模式推斷、結束碼、`--install-js`、每個錨點產生器的近似方式與限制（上面「錨點的近似方式與限制」那張表）、`--markdown` 的限制、不支援的東西和原因、版本會影響結果、以及「差異多半是設計選擇，工具不判斷誰對」。
+In English. Start with a one-sentence description, followed by actual execution output demonstrating one `url` example, one `anchor` example, and one `--markdown` example (**paste real output from running the tool; do not write it by hand**); then document installation, options, mode inference, exit codes, `--install-js`, each anchor generator's approximations and limitations (the "Anchor approximations and limitations" table above), `--markdown` limitations, unsupported features and reasons, how versions affect results, and that "differences are mostly design choices; the tool does not judge which is right".
