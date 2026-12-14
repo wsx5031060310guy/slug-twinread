@@ -28,7 +28,7 @@ slug-twinread = "slug_twinread.cli:main"
 dev = ["pytest>=8", "pyyaml>=6"]
 
 [tool.uv]
-constraint-dependencies = ["python-slugify==9.2.1", "django==6.1.4", "markdown==3.11.4", "pymdown-extensions==13.1.2"]
+constraint-dependencies = ["python-slugify==9.2.1", "django==6.1.4", "markdown==3.11.4", "pymdown-extensions==14.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -189,7 +189,7 @@ Each library runs with its default settings; the only variants are the fixed one
 | `markdown-it-anchor` | sites using markdown-it directly | `markdown-it` + `markdown-it-anchor`, all defaults | markdown-it-anchor |
 | `mdit-vue` | VitePress default | `markdown-it-anchor` with `slugify` from `@mdit-vue/shared` | @mdit-vue/shared |
 
-Pinned versions measured for this release: python-slugify 9.2.1, Django 6.1.4, Markdown 3.11.4, pymdown-extensions 13.1.2, slugify 1.6.9, @sindresorhus/slugify 4.0.1, github-slugger 2.0.0, markdown-it 15.0.3, markdown-it-anchor 10.1.0, @mdit-vue/shared 4.0.0.
+Pinned versions measured for this release: python-slugify 9.2.1, Django 6.1.4, Markdown 3.11.4, pymdown-extensions 14.0, slugify 1.6.9, @sindresorhus/slugify 4.0.1, github-slugger 2.0.0, markdown-it 15.0.3, markdown-it-anchor 10.1.0, @mdit-vue/shared 4.0.0.
 
 ## Options
 
