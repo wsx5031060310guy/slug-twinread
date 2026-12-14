@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "slug-twinread"
-version = "0.1.0"
+version = "0.1.1"
 description = "Slugify the same titles with python-slugify, Django, npm slugify, @sindresorhus/slugify and the heading-anchor generators of MkDocs, GitHub, Docusaurus and VitePress, and list where the URL slugs or #anchors differ, come out empty or collide"
 readme = "README.md"
 keywords = ["slug", "slugify", "anchor", "markdown", "mkdocs", "docusaurus", "vitepress", "django", "github-slugger", "agent-skills"]

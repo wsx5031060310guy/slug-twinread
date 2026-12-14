@@ -12,7 +12,7 @@ URL slugs (the default mode). Django's default (ASCII) mode keeps only the ASCII
 
 ```console
 $ slug-twinread "台灣 AI 工具 2026" "C'est déjà l'été" "Hello World!" "Hello, World" "日本語のタイトル" 2026
-slug-twinread 0.1.0
+slug-twinread 0.1.1
 mode: url
 checked by: python-slugify 9.2.1, django 6.1.4, django-unicode 6.1.4, slugify 1.6.9, slugify-strict 1.6.9, @sindresorhus/slugify 4.0.1
 skipped: none
@@ -62,7 +62,7 @@ Heading anchors. Compare just the two sides of a migration with `--libs`: MkDocs
 
 ```console
 $ slug-twinread --libs python-markdown,github-slugger 安裝與設定 "API 參考（v2）" "Getting Started" "Getting Started" "**粗體** 標題"
-slug-twinread 0.1.0
+slug-twinread 0.1.1
 mode: anchor
 checked by: python-markdown 3.11.4, github-slugger 2.0.0
 skipped: none
@@ -118,7 +118,7 @@ title: Install guide
 
 ## C++ vs C#
 $ slug-twinread --markdown docs/install.md --libs python-markdown,mdit-vue
-slug-twinread 0.1.0
+slug-twinread 0.1.1
 mode: anchor
 checked by: python-markdown 3.11.4, mdit-vue 4.0.0
 skipped: none

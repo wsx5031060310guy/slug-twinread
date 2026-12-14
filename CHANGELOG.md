@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [0.1.1] - 2026-12-14
+
+### Changed
+
+- Document the two known places where github-slugger differs from the anchors GitHub actually generates, both checked against GitHub: a Greek capital sigma at the end of a word becomes `ς` in github-slugger but `σ` on GitHub ([github-slugger#54](https://github.com/Flet/github-slugger/issues/54)), and the zero-width non-joiner and joiner (U+200C, U+200D) are removed by github-slugger but kept by GitHub ([github-slugger#56](https://github.com/Flet/github-slugger/issues/56)).
+- Translate SPEC.md to English.
+
+No change to the comparison logic or the output, apart from the version number.
+
+## [0.1.0] - 2026-12-12
+
+- First release: compare URL slugs from python-slugify, Django (default and `allow_unicode=True`), npm slugify (default and lower+strict) and @sindresorhus/slugify, and Markdown heading anchors from Python-Markdown `toc` (default and `slugify_unicode`), pymdown-extensions (default and `case=lower`), github-slugger, markdown-it-anchor and @mdit-vue/shared.
