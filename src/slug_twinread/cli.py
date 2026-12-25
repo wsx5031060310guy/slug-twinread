@@ -3,12 +3,13 @@
 import argparse
 import io
 import json
+import os
 import sys
 
 from . import __version__
-from .compare import build_report, display
-from .libs import ANCHOR_LIBS, URL_LIBS, install_js, mode_of, run
-from .markdown_input import extract_headings
+from .compare import build_file_entry, build_many_report, build_report, display
+from .libs import ANCHOR_LIBS, URL_LIBS, install_js, mode_of, run, run_many
+from .markdown_input import extract_numbered_headings, find_markdown_files
 
 EXIT_SAME, EXIT_DIFFER, EXIT_TOO_FEW, EXIT_USAGE = 0, 1, 2, 3
 
@@ -31,7 +32,13 @@ def _parser():
     p.add_argument("titles", nargs="*", metavar="TITLE")
     p.add_argument("--mode", choices=["url", "anchor"], help="compare URL slugs (url) or Markdown heading anchors (anchor)")
     p.add_argument("--file", metavar="PATH", help="one title per line; - reads stdin")
-    p.add_argument("--markdown", metavar="FILE", help="use the ATX headings of a Markdown file; - reads stdin")
+    p.add_argument(
+        "--markdown",
+        metavar="PATH",
+        action="append",
+        help="use the ATX headings of a Markdown file, or of every .md and .markdown file in a folder; "
+        "- reads stdin; repeat it to check several files, each as a page of its own",
+    )
     p.add_argument(
         "--libs",
         metavar="LIST",
@@ -65,6 +72,51 @@ def read_file(path):
             line = line[:-1]
         if line:
             out.append(line)
+    return out
+
+
+def _entry_error(path, message, error=None):
+    """Report an unreadable --markdown path on stderr and return its entry."""
+    print(f"slug-twinread: error: {message}", file=sys.stderr)
+    return {"file": path, "status": "unreadable", "error": error or message}
+
+
+def _os_reason(e):
+    return (isinstance(e, OSError) and e.strerror) or str(e)
+
+
+def expand_markdown(values):
+    """Every --markdown value as file paths, folders replaced by the Markdown files in them.
+    Returns a list of paths and, for what cannot be used, (path, message, reason)."""
+    if values.count("-") > 1:
+        raise UsageError("--markdown - (standard input) can be given only once")
+    out = []
+    for value in values:
+        if value == "-" or not os.path.isdir(value):
+            out.append(value)
+            continue
+        paths, errors = find_markdown_files(value)
+        out += paths
+        out += [(e.filename or value, f"cannot read --markdown {e.filename or value}: {e}", _os_reason(e)) for e in errors]
+        if not paths and not errors:
+            reason = "no .md or .markdown files in this folder"
+            out.append((value, f"cannot read --markdown {value}: {reason}", reason))
+    return out
+
+
+def read_markdown_files(items):
+    """[(path, headings, entry)] in order: `entry` is None for a file with headings to compare."""
+    out = []
+    for item in items:
+        if not isinstance(item, str):
+            out.append((item[0], [], _entry_error(*item)))
+            continue
+        try:
+            headings = extract_numbered_headings(_read_text(item, "--markdown"))
+        except UsageError as e:
+            out.append((item, [], _entry_error(item, str(e), _os_reason(e.__cause__))))
+            continue
+        out.append((item, headings, None if headings else {"file": item, "status": "no_headings"}))
     return out
 
 
@@ -138,18 +190,23 @@ def header_lines(report):
     ]
 
 
+def title_lines(e, n, where=""):
+    """One title of the text report; `where` goes before the title."""
+    title = where + display(e["input"])
+    if e["status"] == "same":
+        lines = [f"SAME  {title}  {display(e['groups'][0]['value'])} from all {n}"]
+    else:
+        lines = [f"DIFF  {title}  {len(e['groups'])} different results from {n}"]
+        lines += [f"  {display(g['value'])}  <- {', '.join(g['libs'])}" for g in e["groups"]]
+    return lines + [f"  note: {note['text']}" for note in e["notes"]]
+
+
 def render_text(report):
     lines = header_lines(report)
     n = sum(lib["status"] == "ok" for lib in report["libraries"])
     for e in report["inputs"]:
         lines.append("")
-        title = display(e["input"])
-        if e["status"] == "same":
-            lines.append(f"SAME  {title}  {display(e['groups'][0]['value'])} from all {n}")
-        else:
-            lines.append(f"DIFF  {title}  {len(e['groups'])} different results from {n}")
-            lines += [f"  {display(g['value'])}  <- {', '.join(g['libs'])}" for g in e["groups"]]
-        lines += [f"  note: {note['text']}" for note in e["notes"]]
+        lines += title_lines(e, n)
 
     summary = report["summary"]
     flagged = [p for p in report["per_library"] if p["empty"] or p["collisions"]]
@@ -159,6 +216,85 @@ def render_text(report):
         lines += [f"  {p['name']:<{width}}  {p['empty']} empty, {p['collisions']} in collisions" for p in flagged]
     lines += ["", f"{summary['differ']} of {summary['inputs']} titles slugged differently."]
     return "\n".join(lines) + "\n"
+
+
+def _skips(libraries):
+    return {lib["name"]: lib["reason"] for lib in libraries if lib["status"] != "ok"}
+
+
+def render_many_text(report):
+    """Several files: one section per file with something to report, then counts."""
+    files = report["files"]
+    compared = [f for f in files if "libraries" in f]
+    # A library is in the header as checked when it ran for any file; a file it failed on says so itself.
+    libraries = [
+        next((lib for lib in column if lib["status"] == "ok"), column[0])
+        for column in zip(*(f["libraries"] for f in compared))
+    ]
+    skipped = _skips(libraries)
+    lines = header_lines({**report, "libraries": libraries})
+    same = 0
+    for f in compared:
+        name = display(f["file"])
+        n = sum(lib["status"] == "ok" for lib in f["libraries"])
+        s = f["summary"]
+        own_skips = [f"{k} ({v})" for k, v in _skips(f["libraries"]).items() if k not in skipped]
+        if f["status"] == "same" and not own_skips:
+            same += 1
+            continue
+        lines.append("")
+        if f["status"] == "not_compared":
+            lines.append(f"{name}: not compared, fewer than 2 libraries are available")
+        else:
+            lines.append(f"{name}: {s['differ']} of {s['inputs']} titles slugged differently")
+        if own_skips:
+            lines.append(f"  skipped for this file: {', '.join(own_skips)}")
+        for e in f["inputs"]:
+            if e["status"] == "differ" or (e["status"] == "same" and (e["empty"] or e["collisions"])):
+                lines += title_lines(e, n, f"{name}:{e['line']}  ")
+    lines.append("")
+    if same:
+        lines.append(f"{same} {'file' if same == 1 else 'files'} with no differences")
+    for status, label in (("no_headings", "with no headings"), ("unreadable", "that cannot be read")):
+        names = [display(f["file"]) for f in files if f["status"] == status]
+        if names:
+            lines.append(f"{len(names)} {'file' if len(names) == 1 else 'files'} {label}: {', '.join(names)}")
+    s = report["summary"]
+    lines.append(
+        f"{s['files']} files, {s['differ']} with differences; "
+        f"{s['titles']['differ']} of {s['titles']['inputs']} titles slugged differently."
+    )
+    return "\n".join(lines) + "\n"
+
+
+def compare_files(files, mode, libs, json_output):
+    """Several --markdown files, each compared as a document of its own."""
+    documents = [
+        ([t for _, _, t in headings], [line for _, line, _ in headings] if mode == "anchor" else None)
+        for _, headings, entry in files
+        if entry is None
+    ]
+    results = iter(run_many(documents, mode, libs))
+    entries = []
+    for path, headings, entry in files:
+        if entry is None:
+            libraries, data = next(results)
+            single = build_report(__version__, mode, libraries, [t for _, _, t in headings], data)
+            entry = build_file_entry(path, single, [number for number, _, _ in headings])
+        entries.append(entry)
+    report = build_many_report(__version__, mode, entries)
+    if json_output:
+        write_out(json.dumps(report, ensure_ascii=False, indent=2) + "\n", json_output=True)
+    else:
+        write_out(render_many_text(report))
+    s = report["summary"]
+    if s["not_compared"]:
+        print(
+            f"slug-twinread: error: fewer than 2 libraries are available for {s['not_compared']} "
+            f"of {s['files']} files, nothing to compare in them",
+            file=sys.stderr,
+        )
+    return s["exit_code"]
 
 
 def main(argv=None):
@@ -176,18 +312,31 @@ def main(argv=None):
         mode = choose_mode(args.mode, libs, args.markdown)
         titles = list(args.titles)
         lines = None
+        files = None  # several --markdown files
         if args.markdown is not None:
-            headings = extract_headings(_read_text(args.markdown, "--markdown"))
-            if not headings:
-                raise UsageError(f"no ATX headings found in --markdown {args.markdown}")
-            titles = [t for _, t in headings]
-            if mode == "anchor":
-                lines = [line for line, _ in headings]
+            items = expand_markdown(args.markdown)
+            if len(items) > 1:
+                files = read_markdown_files(items)
+                if all(entry is not None for _, _, entry in files):
+                    empty = [path for path, _, entry in files if entry["status"] == "no_headings"]
+                    if not empty:
+                        return EXIT_USAGE  # each file already has its own error line
+                    raise UsageError(f"no ATX headings found in --markdown {', '.join(empty)}")
+                titles = [t for _, headings, _ in files for _, _, t in headings]
+            else:
+                if not isinstance(items[0], str):
+                    raise UsageError(items[0][1])
+                headings = extract_numbered_headings(_read_text(items[0], "--markdown"))
+                if not headings:
+                    raise UsageError(f"no ATX headings found in --markdown {items[0]}")
+                titles = [t for _, _, t in headings]
+                if mode == "anchor":
+                    lines = [line for _, line, _ in headings]
         if args.file is not None:
             titles += read_file(args.file)
         if not titles and not args.install_js:
             raise UsageError("no titles given (pass TITLE arguments, --file or --markdown)")
-        if mode == "anchor" and lines is None:
+        if mode == "anchor" and args.markdown is None:
             check_single_line(titles)
     except UsageError as e:
         print(f"slug-twinread: error: {e}", file=sys.stderr)
@@ -198,6 +347,9 @@ def main(argv=None):
             return EXIT_USAGE
         if not titles:
             return EXIT_SAME
+
+    if files is not None:
+        return compare_files(files, mode, libs, args.json)
 
     libraries, data = run(titles, mode, libs, lines=lines)
     available = sum(lib["status"] == "ok" for lib in libraries)

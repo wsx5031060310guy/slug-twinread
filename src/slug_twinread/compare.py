@@ -187,3 +187,41 @@ def build_report(version, mode, libraries, titles, data):
     }
 
 
+# --- several Markdown files ------------------------------------------------------------
+
+# status of a file -> exit code of a run
+FILE_CODES = {"same": 0, "differ": 1, "flagged": 1, "not_compared": 2, "no_headings": 0, "unreadable": 3}
+
+
+def file_status(report):
+    """"flagged": the libraries agree on every title, but some slug is empty or collides."""
+    s = report["summary"]
+    if sum(lib["status"] == "ok" for lib in report["libraries"]) < 2:
+        return "not_compared"
+    if s["differ"]:
+        return "differ"
+    return "flagged" if s["empty"] or s["collisions"] else "same"
+
+
+def build_file_entry(path, report, numbers):
+    """The report of one file; `numbers` are the line numbers of its headings."""
+    inputs = [{"input": e["input"], "line": n, **e} for e, n in zip(report["inputs"], numbers)]
+    return {"file": path, "status": file_status(report), **report, "inputs": inputs}
+
+
+def build_many_report(version, mode, entries):
+    """The --json output for several files. `entries` come from build_file_entry(), or are
+    {"file", "status": "no_headings"} or {"file", "status": "unreadable", "error"}."""
+    reports = [e["summary"] for e in entries if "summary" in e]
+    return {
+        "tool": "slug-twinread",
+        "version": version,
+        "mode": mode,
+        "files": entries,
+        "summary": {
+            "files": len(entries),
+            **{status: sum(e["status"] == status for e in entries) for status in FILE_CODES},
+            "titles": {k: sum(r[k] for r in reports) for k in ("inputs", "differ", "empty", "collisions")},
+            "exit_code": max(FILE_CODES[e["status"]] for e in entries),
+        },
+    }

@@ -1,6 +1,11 @@
-"""--markdown: pick the top-level ATX headings out of a Markdown file, in order."""
+"""--markdown: find the Markdown files of a folder, and pick the top-level ATX headings out of a file, in order."""
 
+import os
 import re
+import stat
+
+MARKDOWN_SUFFIXES = (".md", ".markdown")
+SKIPPED_FOLDER = "node_modules"
 
 HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$")
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -75,9 +80,36 @@ def _list_item(line, in_paragraph):
     return width + 1 if rest.strip() == "" or spaces > 4 else width + spaces
 
 
+def find_markdown_files(folder):
+    """Return (paths, errors): the regular .md and .markdown files below `folder` (any letter case),
+    sorted by path, and an OSError for each folder or file that cannot be looked at.
+
+    Folders starting with a dot, node_modules and symbolic links (to files or folders) are
+    skipped; `folder` itself may be any of these, because the user named it."""
+    paths, errors = [], []
+    for root, dirs, files in os.walk(folder, onerror=errors.append):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d != SKIPPED_FOLDER]
+        for name in files:
+            if not name.lower().endswith(MARKDOWN_SUFFIXES):
+                continue
+            path = os.path.join(root, name)
+            try:
+                if stat.S_ISREG(os.lstat(path).st_mode):
+                    paths.append(path)
+            except OSError as e:
+                errors.append(e)
+    return sorted(paths), errors
+
+
 def extract_headings(text):
-    """Return [(line, title)]: the heading line used to build the document (leading spaces
-    removed, `#` count kept) and the title shown in the report (closing sequence removed).
+    """extract_numbered_headings() without the line numbers."""
+    return [(line, title) for _, line, title in extract_numbered_headings(text)]
+
+
+def extract_numbered_headings(text):
+    """Return [(number, line, title)]: the 1-based line number in the file, the heading line used to
+    build the document (leading spaces removed, `#` count kept) and the title shown in the report
+    (closing sequence removed).
 
     Only top-level headings count: lines inside fenced code, HTML blocks (comments included)
     and list items are skipped. Headings in block quotes never match (they start with `>`)."""
@@ -95,7 +127,7 @@ def extract_headings(text):
     html_end = None  # BLANK or a regex while inside an HTML block
     item = None  # content column while inside a list item
     paragraph = False  # the previous line continues a paragraph
-    for line in lines[start:]:
+    for number, line in enumerate(lines[start:], start + 1):
         blank = line.strip() == ""
         if html_end is not None:
             if (blank if html_end == BLANK else html_end.search(line)):
@@ -151,5 +183,5 @@ def extract_headings(text):
             title = ""
         else:
             title = CLOSING_SEQUENCE.sub("", title)
-        out.append((line.lstrip(" "), title))
+        out.append((number, line.lstrip(" "), title))
     return out

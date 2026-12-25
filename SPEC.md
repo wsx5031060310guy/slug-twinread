@@ -12,7 +12,7 @@ Users: teams migrating a website from Django/WordPress to a JS framework such as
 - Command `slug-twinread TITLE [TITLE ...]`, with options:
   - `--mode url|anchor`: compare URL slugs (`url`) or Markdown heading anchors (`anchor`). See "Mode" below for default rules.
   - `--file PATH`: one title per line; `-` means stdin. Strip a single trailing line ending per line (`\n` or `\r\n`; keep the last entry as-is if it has no trailing line ending; do not remove `\r` inside the data), and do not strip other whitespace (leading/trailing whitespace is itself a test case); skip empty lines (length-0 lines; keep whitespace-only lines). Can be combined with positional arguments (positional arguments come first).
-  - `--markdown FILE`: read a Markdown file, extract only ATX headings (lines starting with `#`), and use them in file order as the title list (`-` means stdin). See "`--markdown`" below for rules and limitations. Cannot be combined with positional arguments or `--file` (combining them exits with code 3).
+  - `--markdown PATH`: read a Markdown file, extract only ATX headings (lines starting with `#`), and use them in file order as the title list (`-` means stdin, at most once). Can be repeated, and PATH can be a folder; see "Several Markdown files" below. See "`--markdown`" below for rules and limitations. Cannot be combined with positional arguments or `--file` (combining them exits with code 3).
   - `--libs LIST`: comma-separated, run only the specified libraries (leading/trailing whitespace around names is trimmed; empty names such as `a,,b`, a trailing comma, or whitespace-only fields exit with code 3). Typical usage is comparing only the two libraries before and after a migration, e.g. `--libs python-markdown,github-slugger`.
   - `--json`
   - `--install-js`: install the Node libraries into the cache directory (see below).
@@ -39,7 +39,7 @@ Users: teams migrating a website from Django/WordPress to a JS framework such as
 - Files (following email-twinread):
   - `src/slug_twinread/libs.py`: adapters for the thirteen libraries, availability and version detection, `--install-js`.
   - `src/slug_twinread/js_runner.js`: Node-side script (distributed as package data).
-  - `src/slug_twinread/markdown_input.py`: `--markdown` heading extraction and document assembly.
+  - `src/slug_twinread/markdown_input.py`: `--markdown` folder search, heading extraction and document assembly.
   - `src/slug_twinread/compare.py`: grouping, notes, collisions, per-library statistics, report data structures.
   - `src/slug_twinread/cli.py`: argparse, text and JSON output, exit codes.
   - `src/slug_twinread/__init__.py`
@@ -157,7 +157,9 @@ Printed only when there are at least 2 titles and at least one empty string or c
 | 0 | At least 2 libraries available, every title is `same`, and there are no empty strings and no collisions (`repeat` does not count as an issue) |
 | 1 | At least 2 libraries available, and at least one title is `differ`, or there is an empty string, or there is a collision |
 | 2 | Fewer than 2 libraries available; cannot compare |
-| 3 | Argument error: no titles (and no `--install-js`), a title in `anchor` mode contains a line break, a command-line argument is not valid UTF-8, `--libs` contains an empty name, `--file` or `--markdown` cannot be read, `--markdown` file contains no ATX headings, `--markdown` is combined with positional arguments or `--file`, `--libs` contains an unrecognized name or mismatches the mode or mixes both groups, or `--install-js` fails. argparse errors must also return 3, not 2 |
+| 3 | Argument error: no titles (and no `--install-js`), a title in `anchor` mode contains a line break, a command-line argument is not valid UTF-8, `--libs` contains an empty name, `--file` or `--markdown` cannot be read, a `--markdown` folder contains no Markdown file, no `--markdown` file contains an ATX heading, `--markdown -` is given twice, `--markdown` is combined with positional arguments or `--file`, `--libs` contains an unrecognized name or mismatches the mode or mixes both groups, or `--install-js` fails. argparse errors must also return 3, not 2 |
+
+With several Markdown files, the exit code is the most severe code of any file, in the order 3, 2, 1, 0: a file that cannot be read (or a folder without Markdown files) is 3, a file with fewer than 2 available libraries is 2, a file with a difference, an empty string or a collision is 1. A file without headings does not raise the code. If no file has headings, the code is 3 and nothing is compared.
 
 ## `--markdown`
 
@@ -168,6 +170,17 @@ Printed only when there are at least 2 titles and at least one empty string or c
 - Extract only top-level headings: do not extract lines inside list items (including indented continuation lines inside items) or HTML blocks (CommonMark types 1–6, including `<!-- -->` comments); blockquote lines start with `>` and already do not match.
 - Because headings are extracted and reassembled into a document, ids are approximate: things depending on other parts of the page are lost—for example, `# [Go][r]` with `[r]: /path` produces `go` on the full page, while the tool produces `gor` (document in README and SKILL).
 - Limitations (document in README): does not extract setext headings (`===`/`---` underlines), HTML headings (`<h2>`), headings inside lists or blockquotes, lines inside HTML blocks, or MDX components; does not recognize custom ids (`{#custom-id}` is treated as part of the heading text); settings such as Docusaurus's `toc_max_heading_level` do not affect ids and are not handled.
+
+### Several Markdown files
+
+One file prints exactly the output of the sections below; this includes a folder that contains a single Markdown file. With two or more files:
+
+- Values are handled in the order given. A file given twice is compared twice.
+- A folder is searched recursively for regular files ending in `.md` or `.markdown` (any letter case), sorted by path (by code point). Subfolders whose name starts with `.`, subfolders named `node_modules`, and symbolic links (to files or folders) are skipped, so the search cannot loop or leave the folder. The folder named on the command line is always searched, even if it is hidden, named `node_modules` or itself a symbolic link. A subfolder that cannot be opened is reported like an unreadable file.
+- Each file is a separate document: numbering of repeated headings, empty strings and collisions never cross files.
+- A file that cannot be read or is not valid UTF-8, or a folder without Markdown files, does not stop the run: stderr names it with the single-file wording (`cannot read --markdown <path>: <reason>`), and the other files are still compared.
+- A file without ATX headings is listed as such and is not an error. If no file has headings, stdout is empty and stderr says `no ATX headings found in --markdown <path>, <path>`.
+- `--markdown -` twice is an argument error, detected before anything is read.
 
 ## Output
 
@@ -309,6 +322,14 @@ per library:
 
 (The two examples above were generated from measured values with `measure/render_example.py`; tests must match them verbatim, except for the `checked by:` line.)
 
+### Text with several Markdown files
+
+- The first four lines are the same. A library is in `checked by:` if it ran for at least one file; a file it failed on has the line `  skipped for this file: <name> (<reason>)`.
+- After an empty line, one section per file that has a title to list, a library that failed only there, or fewer than 2 libraries: `<file>: K of M titles slugged differently` (or `<file>: not compared, fewer than 2 libraries are available`), then the titles. Listed are the `DIFF` titles, and `SAME` titles with an empty string or a collision, because those also cause exit code 1. They have the single-file format with `<file>:<line>  ` before the title; line numbers are 1-based and count every line of the file, front matter included.
+- After an empty line, those that apply of: `N files with no differences` (the files without a section), `N files with no headings: <files>`, `N files that cannot be read: <files>` (`1 file ...` for one).
+- Final line: `F files, D with differences; K of M titles slugged differently.` F counts every file, also those without headings or not readable (a folder without Markdown files counts as one); D is the number of files with at least one `DIFF`; M is the number of titles in all files.
+- There are no per-library statistics; JSON has them for each file.
+
 ### JSON (`--json`)
 
 ```json
@@ -339,6 +360,27 @@ per library:
 - `single` and `heading_text` appear only in `anchor` mode (these two keys are omitted in `url` mode).
 - `per_library` lists every available library (including 0s). `summary.empty` is the number of titles that are empty in at least one library; `summary.collisions` is the number of titles that have a `collision` note.
 
+With several Markdown files, the output is one object:
+
+```json
+{
+  "tool": "slug-twinread", "version": "0.1.2", "mode": "anchor",
+  "files": [
+    {"file": "docs/a.md", "status": "differ", "...": "the full single-file report", "inputs": [{"input": "安裝", "line": 3, "...": "..."}]},
+    {"file": "docs/b.md", "status": "no_headings"},
+    {"file": "not-here.md", "status": "unreadable", "error": "No such file or directory"}
+  ],
+  "summary": {
+    "files": 3, "same": 0, "differ": 1, "flagged": 0, "not_compared": 0, "no_headings": 1, "unreadable": 1,
+    "titles": {"inputs": 1, "differ": 1, "empty": 1, "collisions": 0},
+    "exit_code": 3
+  }
+}
+```
+
+- `status` of a file: `differ` (at least one title differs), `flagged` (no title differs, but there is an empty string or a collision), `same`, `not_compared` (fewer than 2 libraries), `no_headings`, `unreadable`. `summary` counts the files with each status; the counts add up to `files`.
+- `line` exists only here; the single-file report is unchanged.
+
 ### Structure of `tests/expected.json` (pre-prepared)
 
 `versions`, `python`, `node`, `titles` (34 items, in `tests/titles.txt` order), `heading_text` (one array each for `python-markdown` and `markdown-it`), `url` (one array per library), `anchor` (four arrays per library: `document` is the id from processing the full document sequentially; `single` is the id from a single-heading document; `base` is the value used to detect empty strings; `raw` is the result of passing the raw string directly to the slug function, only to illustrate the effect of Markdown parsing and not output by the tool).
@@ -349,6 +391,7 @@ per library:
 - Finding libraries: `require.resolve(name, {paths: [process.cwd(), cacheDir]})`. **Current directory takes priority**, because the versions installed in the user's project are what they actually run. ESM packages (`@sindresorhus/slugify`, `github-slugger`, `@mdit-vue/shared`) are resolved to a path and loaded via `import(pathToFileURL(resolved).href)` (confirmed on 12-11 that all three can be found by `require.resolve`). Version is found by walking up from the resolved file to the first `package.json` whose `name` equals the library name. `slugify` and `slugify-strict` are the same package; `markdown-it` is resolved once and shared by the three anchor generators. Tests must be able to point the search path to `tests/`.
 - `node` not found: all JS libraries are skipped with reason `node not found`. A package not found: reason `not installed (run slug-twinread --install-js, or run from a project that has it)`.
 - Subprocess timeout is 60 seconds; on timeout, all JS libraries are skipped with reason `node timed out`.
+- Several Markdown files share one Node process, which runs `js_runner.js` once per file and writes one line of JSON per file. Measured on 2026-12-25 with 50 files of 20 headings and all 7 generators: 4.8 seconds with one process per file, 1.4 seconds with one process (median of 3 runs, identical results). If the process fails or times out, finished files keep their results, the JS libraries are skipped for the file it failed on, and a new process continues with the rest.
 
 ### `--install-js`
 
@@ -386,6 +429,7 @@ Run everything with `uv run pytest`; for the JS side, run `npm ci --prefix tests
   - Node libraries are resolved from `tests/`; skip with a reason if `node` or a library is not found; **when the `CI` environment variable is set, turn skips into failures**.
 - `tests/test_compare.py` (synthetic data): grouping; values identical after percent-decoding must be grouped together, while `c%2B%2B` must not be grouped with `c-c`; empty strings (including Python's `_N` and github-slugger's `-1` both counting as empty); `url` collisions are symmetric while `anchor` collisions mark only the later occurrence; identical repeated titles do not count as collisions in `url` and are `repeat` in `anchor`; one triggered and one non-triggered example for every note type; per-library statistics; formatting of titles and values (leading/trailing whitespace, zero-width space, empty string, quotes and backslashes).
 - `tests/test_markdown_input.py`: headings inside list items (including continuation lines and fences inside items) and HTML blocks (including comments) are not extracted; ATX headings levels 1–6; 4 leading spaces do not count; `#` inside fences (`` ``` `` and `~~~`, including longer opening fences) is not extracted; front matter is skipped; setext is not extracted; closing sequences `## Foo ##` display as `Foo`, `# C#` displays as `C#`; exit code 3 when there are no headings.
+- `tests/test_markdown_many.py`: several files and folders (order, skipped folders, symbolic links), no numbering or collisions across files, line numbers (front matter, fences, CRLF), each file's report equal to a run of that file alone, unreadable and heading-less files, exit codes, JSON structure, one Node process for 50 files, and the README example.
 - `tests/test_cli.py`:
   - Exit codes 0 (e.g. `slug-twinread 2026 getting-started`: both titles are identical across all 6 url libraries, with no empty strings and no collisions), 1, 2 (`--libs django`), and 3.
   - Verbatim comparison against the two text examples above (excluding the `checked by:` line).
