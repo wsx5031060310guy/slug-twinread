@@ -4,6 +4,8 @@ import io
 import json
 import os
 import re
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -217,6 +219,13 @@ def test_values_keep_their_order(capsys):
     assert files_of(out) == ["z.md", "docs/a.md", "docs/b.md", "docs/b.md"]
 
 
+def test_windows_junctions_are_not_followed(monkeypatch):
+    write("docs/a.md", "# ok\n")
+    write("docs/junction/secret.md", "# ok\n")
+    monkeypatch.setattr(os.path, "isjunction", lambda path: os.path.basename(path) == "junction")
+    assert find_markdown_files("docs") == ([os.path.join("docs", "a.md")], [])
+
+
 def test_symbolic_links_are_not_followed(capsys):
     write("outside/secret.md", "# outside\n")
     write("docs/a.md", "# ok\n")
@@ -356,6 +365,40 @@ def test_library_that_fails_on_one_file_is_reported_there(capsys, monkeypatch):
     assert "1 file with no differences" in out
 
 
+# --- file names that cannot be printed as they are ---------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["a\x1b[2J\nslug-twinread: error: fake.md", "\u202egnp.md"])
+def test_control_characters_in_file_names_do_not_reach_the_terminal(capsys, name):
+    write(f"docs/{name}", b"\xff")
+    write("docs/b.md", "# ok\n")
+    write(f"empty/{name}", "text\n")
+    for argv in (["--markdown", "docs"], ["--markdown", f"docs/{name}"], ["--markdown", "empty"]):
+        code, out, err = run(capsys, *PY, *argv)
+        assert code == 3 and err.count("\n") == 1
+        assert not set("\x1b\u202e") & set(out + err)
+    _, out, _ = run(capsys, *PY, "--json", "--markdown", "docs")
+    assert f"docs/{name}" in files_of(out)
+
+
+def test_a_file_name_that_is_not_utf8_does_not_stop_the_others():
+    """On Linux such a name arrives as a lone surrogate, which UTF-8 output cannot encode."""
+    write("docs/b.md", "# ok\n")
+    try:
+        write(os.fsdecode(b"docs/\xff.md"), "# ok\n")
+    except OSError:  # macOS refuses the name: walk to one that does not exist instead
+        listed = "import slug_twinread.cli as c; f = c.find_markdown_files; " \
+                 "c.find_markdown_files = lambda d: (f(d)[0] + ['docs/\\udcff.md'], []); "
+    else:
+        listed = "import slug_twinread.cli as c; "
+    for json_output in ([], ["--json"]):
+        argv = [*PY, "--markdown", "docs", *json_output]
+        proc = subprocess.run([sys.executable, "-c", f"{listed}raise SystemExit(c.main({argv!r}))"], capture_output=True)
+        assert proc.returncode in (0, 3) and b"Traceback" not in proc.stderr
+        out = proc.stdout.decode("utf-8")
+        assert ("2 files, " in out) if not json_output else sorted(files_of(out)) == ["docs/b.md", "docs/\udcff.md"]
+
+
 # --- one Node process ------------------------------------------------------------------------------
 
 
@@ -403,6 +446,15 @@ def test_node_failure_costs_only_the_file_it_failed_on(monkeypatch, reason):
     got = libs.run_many([([t], None) for t in ["a", "b", "bad", "c"]], "url", ["slugify"])
     assert [data["results"].get("slugify") for _, data in got] == [["a"], ["b"], None, ["c"]]
     assert got[2][0][0]["reason"] == reason
+
+
+def test_node_that_never_answers_is_given_up_after_a_few_files(monkeypatch):
+    calls = []
+    monkeypatch.setattr(libs, "_call_node", lambda args, requests: calls.append(args) or ("", libs.NODE_TIMED_OUT))
+    got = libs.run_many([([str(i)], None) for i in range(50)], "url", ["python-slugify", "slugify"])
+    assert len(calls) == libs.NODE_HANG_LIMIT
+    assert len(got) == 50 and all(data["results"] == {"python-slugify": [str(i)]} for i, (_, data) in enumerate(got))
+    assert got[2][0][1]["reason"] == "node timed out" and got[3][0][1]["reason"] == "node timed out on 3 other files"
 
 
 def test_node_timeout_keeps_the_answers_already_written(monkeypatch):

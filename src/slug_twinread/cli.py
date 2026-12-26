@@ -60,7 +60,7 @@ def _read_text(path, option):
         with open(path, encoding="utf-8", newline="") as f:
             return f.read()
     except (OSError, UnicodeDecodeError) as e:
-        raise UsageError(f"cannot read {option} {path}: {e}") from e
+        raise UsageError(f"cannot read {option} {display(path)}: {e}") from e
 
 
 def read_file(path):
@@ -97,10 +97,12 @@ def expand_markdown(values):
             continue
         paths, errors = find_markdown_files(value)
         out += paths
-        out += [(e.filename or value, f"cannot read --markdown {e.filename or value}: {e}", _os_reason(e)) for e in errors]
+        for e in errors:
+            path = e.filename or value
+            out.append((path, f"cannot read --markdown {display(path)}: {e}", _os_reason(e)))
         if not paths and not errors:
             reason = "no .md or .markdown files in this folder"
-            out.append((value, f"cannot read --markdown {value}: {reason}", reason))
+            out.append((value, f"cannot read --markdown {display(value)}: {reason}", reason))
     return out
 
 
@@ -321,14 +323,14 @@ def main(argv=None):
                     empty = [path for path, _, entry in files if entry["status"] == "no_headings"]
                     if not empty:
                         return EXIT_USAGE  # each file already has its own error line
-                    raise UsageError(f"no ATX headings found in --markdown {', '.join(empty)}")
+                    raise UsageError(f"no ATX headings found in --markdown {', '.join(map(display, empty))}")
                 titles = [t for _, headings, _ in files for _, _, t in headings]
             else:
                 if not isinstance(items[0], str):
                     raise UsageError(items[0][1])
                 headings = extract_numbered_headings(_read_text(items[0], "--markdown"))
                 if not headings:
-                    raise UsageError(f"no ATX headings found in --markdown {items[0]}")
+                    raise UsageError(f"no ATX headings found in --markdown {display(items[0])}")
                 titles = [t for _, _, t in headings]
                 if mode == "anchor":
                     lines = [line for _, line, _ in headings]

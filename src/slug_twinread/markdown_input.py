@@ -85,10 +85,14 @@ def find_markdown_files(folder):
     sorted by path, and an OSError for each folder or file that cannot be looked at.
 
     Folders starting with a dot, node_modules and symbolic links (to files or folders) are
-    skipped; `folder` itself may be any of these, because the user named it."""
+    skipped, and so are Windows junctions; `folder` itself may be any of these, because the user named it."""
     paths, errors = [], []
     for root, dirs, files in os.walk(folder, onerror=errors.append):
-        dirs[:] = [d for d in dirs if not d.startswith(".") and d != SKIPPED_FOLDER]
+        dirs[:] = [
+            d for d in dirs
+            if not d.startswith(".") and d != SKIPPED_FOLDER
+            and not os.path.isjunction(os.path.join(root, d))  # Windows: os.walk() follows junctions
+        ]
         for name in files:
             if not name.lower().endswith(MARKDOWN_SUFFIXES):
                 continue

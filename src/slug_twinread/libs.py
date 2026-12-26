@@ -45,6 +45,7 @@ JS_PINS = [
 ]
 NODE_TIMEOUT = 60
 NODE_TIMED_OUT = "node timed out"
+NODE_HANG_LIMIT = 3  # files Node may hang on before the rest of a run is given up
 NPM_TIMEOUT = 120
 INSTALL_HINT = "run slug-twinread --install-js, or run from a project that has it"
 NOT_INSTALLED = f"not installed ({INSTALL_HINT})"
@@ -233,9 +234,15 @@ def _run_node(request, names):
 
 def _run_node_many(requests, names):
     """_run_node() for several requests in one Node process. When the process fails or times out, the
-    finished answers are kept, the request it failed on is skipped and the rest go to a new process."""
+    finished answers are kept, the request it failed on is skipped and the rest go to a new process,
+    until Node hung on NODE_HANG_LIMIT requests: a Node that never answers must not cost a timeout per file."""
     answers = []
+    hangs = 0
     while len(answers) < len(requests):
+        if hangs == NODE_HANG_LIMIT:
+            reason = f"{NODE_TIMED_OUT} on {hangs} other files"
+            answers += [_node_answer("", reason, names) for _ in requests[len(answers):]]
+            break
         rest = requests[len(answers):]
         out, reason = _call_node(["--input-type=commonjs", "-e", BATCH, str(RUNNER)], rest)
         finished = out.split("\n")[:-1]
@@ -243,6 +250,7 @@ def _run_node_many(requests, names):
         if len(finished) < len(rest) and not (finished and reason == NODE_TIMED_OUT):
             # After a timeout with progress, the next request gets a full NODE_TIMEOUT of its own first.
             answers.append(_node_answer("", reason or "node failed: no result", names))
+            hangs += reason == NODE_TIMED_OUT
     return answers
 
 

@@ -178,7 +178,7 @@ DIFF  docs/install.md:4  安裝與設定  2 different results from 2
 - In a folder, every `.md` and `.markdown` file (in any letter case) is read, subfolders included, sorted by path. Folders whose name starts with a dot, `node_modules`, and symbolic links to files or folders are skipped. A folder you name yourself is always searched, whatever its name.
 - A file without ATX headings is listed and is not an error, unless no file has any. A file that cannot be read or is not UTF-8, or a folder with no Markdown file, is named on stderr and in the report; the other files are still checked and the exit code is 3.
 - One file, also when it is the only one in a folder, prints exactly the single-file report.
-- Node is started once for all files.
+- Node is started once for all files. If it does not answer within 60 seconds on 3 files, the Node libraries are skipped for the rest.
 
 `--json` prints one object, whose shape differs from the single-file report:
 
