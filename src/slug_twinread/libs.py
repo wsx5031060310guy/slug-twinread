@@ -44,11 +44,35 @@ JS_PINS = [
     "@mdit-vue/shared@4.0.0",
 ]
 NODE_TIMEOUT = 60
+NODE_TIMED_OUT = "node timed out"
+NODE_HANG_LIMIT = 3  # files Node may hang on before the rest of a run is given up
 NPM_TIMEOUT = 120
 INSTALL_HINT = "run slug-twinread --install-js, or run from a project that has it"
 NOT_INSTALLED = f"not installed ({INSTALL_HINT})"
 
 RUNNER = Path(__file__).with_name("js_runner.js")
+# Runs js_runner.js once per request inside one Node process: stdin is a list of requests, stdout has
+# one line of JSON per answer, written as soon as it is ready. Loaded packages stay in Node's cache.
+BATCH = """
+const fs = require("fs");
+const runner = require.resolve(process.argv[1]); // the real path, as in require.cache
+const requests = JSON.parse(fs.readFileSync(0, "utf8"));
+const read = fs.readFileSync;
+const write = process.stdout.write.bind(process.stdout);
+let current, done;
+fs.readFileSync = (file, ...rest) => (file === 0 ? JSON.stringify(current) : read(file, ...rest));
+process.stdout.write = (text) => {
+  if (String(text).startsWith('{"libraries":')) done(text);
+  else process.stderr.write(text);
+  return true;
+};
+(async () => {
+  for (current of requests) {
+    delete require.cache[runner];
+    write((await new Promise((resolve) => { done = resolve; require(runner); })) + "\\n");
+  }
+})();
+"""
 
 
 def cache_dir():
@@ -159,31 +183,40 @@ def _js_reason(error):
     return first_line(error)
 
 
-def _run_node(request, names):
-    """Return (libraries, data) for the JS libraries in `names`; data is None when Node did not run."""
+def _call_node(args, payload):
+    """Run node with `payload` as JSON on stdin. Returns (stdout, reason); reason is None on success."""
     node = shutil.which("node")
     if node is None:
-        return {n: _skipped(n, "node not found") for n in names}, None
+        return "", "node not found"
     try:
         proc = subprocess.run(
-            [node, str(RUNNER)],
-            input=json.dumps(request),
+            [node, *args],
+            input=json.dumps(payload),
             capture_output=True,
             text=True,
             encoding="utf-8",
             env=dict(os.environ),
             timeout=NODE_TIMEOUT,
         )
-    except subprocess.TimeoutExpired:
-        return {n: _skipped(n, "node timed out") for n in names}, None
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout or ""  # bytes on POSIX even in text mode
+        return out.decode("utf-8", "ignore") if isinstance(out, bytes) else out, NODE_TIMED_OUT
     except OSError as e:
-        return {n: _skipped(n, f"node failed to start: {first_line(e)}") for n in names}, None
-    try:
-        if proc.returncode != 0:
-            raise ValueError(first_line(proc.stderr.strip()) or f"exit code {proc.returncode}")
-        data = json.loads(proc.stdout)
-    except ValueError as e:
-        return {n: _skipped(n, f"node failed: {first_line(e)}") for n in names}, None
+        return "", f"node failed to start: {first_line(e)}"
+    if proc.returncode != 0:
+        return proc.stdout, f"node failed: {first_line(proc.stderr.strip()) or f'exit code {proc.returncode}'}"
+    return proc.stdout, None
+
+
+def _node_answer(text, reason, names):
+    """(libraries, data) from one answer of js_runner.js, or every library skipped with `reason`."""
+    if reason is None:
+        try:
+            data = json.loads(text)
+        except ValueError as e:
+            reason = f"node failed: {first_line(e)}"
+    if reason is not None:
+        return {n: _skipped(n, reason) for n in names}, None
     libraries = {}
     for n in names:
         info = data["libraries"].get(n, {"error": "no result from node"})
@@ -194,14 +227,77 @@ def _run_node(request, names):
     return libraries, data
 
 
+def _run_node(request, names):
+    """Return (libraries, data) for the JS libraries in `names`; data is None when Node did not run."""
+    return _node_answer(*_call_node([str(RUNNER)], request), names)
+
+
+def _run_node_many(requests, names):
+    """_run_node() for several requests in one Node process. When the process fails or times out, the
+    finished answers are kept, the request it failed on is skipped and the rest go to a new process,
+    until Node hung on NODE_HANG_LIMIT requests: a Node that never answers must not cost a timeout per file."""
+    answers = []
+    hangs = 0
+    while len(answers) < len(requests):
+        if hangs == NODE_HANG_LIMIT:
+            reason = f"{NODE_TIMED_OUT} on {hangs} other files"
+            answers += [_node_answer("", reason, names) for _ in requests[len(answers):]]
+            break
+        rest = requests[len(answers):]
+        out, reason = _call_node(["--input-type=commonjs", "-e", BATCH, str(RUNNER)], rest)
+        finished = out.split("\n")[:-1]
+        answers += [_node_answer(line, None, names) for line in finished]
+        if len(finished) < len(rest) and not (finished and reason == NODE_TIMED_OUT):
+            # After a timeout with progress, the next request gets a full NODE_TIMEOUT of its own first.
+            answers.append(_node_answer("", reason or "node failed: no result", names))
+            hangs += reason == NODE_TIMED_OUT
+    return answers
+
+
 # --- public API ------------------------------------------------------------------------
 
 
-def run(titles, mode, libs=None, js_paths=None, lines=None):
+def _documents(titles, lines):
+    """Anchor mode: (the whole document, one document per title)."""
+    if lines is None:
+        lines = ["# " + t for t in titles]
+    return join_document(lines), [join_document([line]) for line in lines]
+
+
+def _node_request(titles, mode, js_names, js_paths, lines):
+    if js_paths is None:
+        js_paths = [os.getcwd(), cache_dir()]
+    document, singles = _documents(titles, lines) if mode == "anchor" else (None, None)
+    return {
+        "mode": mode,
+        "titles": titles,
+        "document": document,
+        "singles": singles,
+        "libs": js_names,
+        "paths": [str(p) for p in js_paths],
+    }
+
+
+def _select(mode, libs):
+    return [n for n in LIBS[mode] if libs is None or n in libs]
+
+
+def run_many(documents, mode, libs=None, js_paths=None):
+    """run() for several independent documents, [(titles, lines)], starting Node once for all of them."""
+    js_names = [n for n in _select(mode, libs) if n in JS_LIBS]
+    answers = [None] * len(documents)
+    if js_names:
+        requests = [_node_request(titles, mode, js_names, js_paths, lines) for titles, lines in documents]
+        answers = _run_node_many(requests, js_names)
+    return [run(titles, mode, libs, js_paths, lines, answer) for (titles, lines), answer in zip(documents, answers)]
+
+
+def run(titles, mode, libs=None, js_paths=None, lines=None, node_answer=None):
     """Slugify every title with every selected library of `mode` ("url" or "anchor").
 
     `lines` (anchor mode only) are the Markdown heading lines, one per title; by default
-    each title becomes `# title`.
+    each title becomes `# title`. `node_answer` is what _run_node() returned for these titles
+    when run_many() already asked; by default Node is started here.
 
     Returns (libraries, data). `libraries` is a list of {"name", "status", "version", "reason"}
     in standard order. `data` has "results" (library -> one value per title) and "base"
@@ -210,16 +306,11 @@ def run(titles, mode, libs=None, js_paths=None, lines=None):
     "markdown-it" -> heading text per title, only for parsers that ran).
     """
     titles = list(titles)
-    selected = [n for n in LIBS[mode] if libs is None or n in libs]
-    if js_paths is None:
-        js_paths = [os.getcwd(), cache_dir()]
+    selected = _select(mode, libs)
     info = {}
     data = {"results": {}, "base": {}}
     if mode == "anchor":
-        if lines is None:
-            lines = ["# " + t for t in titles]
-        document = join_document(lines)
-        singles = [join_document([line]) for line in lines]
+        document, singles = _documents(titles, lines)
         data["single"] = {}
         data["heading_text"] = {}
 
@@ -247,15 +338,7 @@ def run(titles, mode, libs=None, js_paths=None, lines=None):
 
     js_names = [n for n in selected if n in JS_LIBS]
     if js_names:
-        request = {
-            "mode": mode,
-            "titles": titles,
-            "document": document if mode == "anchor" else None,
-            "singles": singles if mode == "anchor" else None,
-            "libs": js_names,
-            "paths": [str(p) for p in js_paths],
-        }
-        js_info, js_data = _run_node(request, js_names)
+        js_info, js_data = node_answer or _run_node(_node_request(titles, mode, js_names, js_paths, lines), js_names)
         for n in js_names:
             lib = js_info[n]
             if lib["status"] == "ok":

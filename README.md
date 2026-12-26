@@ -149,6 +149,45 @@ per library:
 3 of 5 titles slugged differently.
 ````
 
+## Check several files
+
+This needs a version newer than 0.1.2, which checks only the last `--markdown` it is given. Repeat `--markdown` for each file, or give it a folder. Here `docs/index.md` agrees, `docs/install.md` does not, and `docs/notes/draft.md` has no headings:
+
+```text
+$ slug-twinread --markdown docs --libs python-markdown,mdit-vue
+slug-twinread 0.1.2
+mode: anchor
+checked by: python-markdown 3.11.4, mdit-vue 4.0.0
+skipped: none
+
+docs/install.md: 1 of 2 titles slugged differently
+DIFF  docs/install.md:4  安裝與設定  2 different results from 2
+  _1  <- python-markdown
+  安裝與設定  <- mdit-vue
+  note: empty slug in python-markdown
+  note: Python-Markdown turns an empty slug into _1, _2, ... by position in the document, so this anchor changes when a heading that also gets a number is added above it
+
+1 file with no differences
+1 file with no headings: docs/notes/draft.md
+3 files, 1 with differences; 1 of 4 titles slugged differently.
+```
+
+- Every file is a page of its own: `Getting Started` in two files does not get a `_1` or `-1`, only a repeat inside one file does.
+- Only the titles that need attention are listed, with `file:line`: every `DIFF`, and a `SAME` title when a library gives it an empty slug or a collision (that also makes the exit code 1). The files without any are counted in one line.
+- Values are checked in the order given; a file named twice is checked twice. Each `--markdown` takes one value: `--markdown a.md b.md` (or `--markdown *.md`) is a usage error, write `--markdown a.md --markdown b.md` or name the folder.
+- In a folder, every `.md` and `.markdown` file (in any letter case) is read, subfolders included, sorted by path. Folders whose name starts with a dot, `node_modules`, and symbolic links to files or folders are skipped. A folder you name yourself is always searched, whatever its name.
+- A file without ATX headings is listed and is not an error, unless no file has any. A file that cannot be read or is not UTF-8, or a folder with no Markdown file, is named on stderr and in the report; the other files are still checked and the exit code is 3.
+- One file, also when it is the only one in a folder, prints exactly the single-file report.
+- Node is started once for all files. If it does not answer within 60 seconds on 3 files, the Node libraries are skipped for the rest.
+
+`--json` prints one object, whose shape differs from the single-file report:
+
+| Field | Content |
+|---|---|
+| `tool`, `version`, `mode` | Same as in the single-file report. |
+| `files` | One entry per file, in order: `file`, `status` and the full single-file report, with the `line` of each title in `inputs`. A file without headings is `{"file": PATH, "status": "no_headings"}`, one that cannot be read `{"file": PATH, "status": "unreadable", "error": REASON}`. |
+| `summary` | `files`, then the number of files with each `status`: `same`, `differ` (at least one title differs), `flagged` (no title differs, but some slug is empty or collides), `not_compared` (fewer than 2 libraries), `no_headings`, `unreadable`. `titles` has the totals `inputs`, `differ`, `empty` and `collisions`. `exit_code` is the overall exit code. |
+
 ## Install
 
 ```console
@@ -194,12 +233,12 @@ Pinned versions measured for this release: python-slugify 9.2.1, Django 6.1.4, M
 ## Options
 
 ```
-slug-twinread TITLE [TITLE ...] [--mode url|anchor] [--file PATH] [--markdown FILE] [--libs LIST] [--json] [--install-js]
+slug-twinread TITLE [TITLE ...] [--mode url|anchor] [--file PATH] [--markdown PATH]... [--libs LIST] [--json] [--install-js]
 ```
 
 - `--mode url|anchor`: compare URL slugs or Markdown heading anchors (see "Which mode" below).
 - `--file PATH`: one title per line, `-` for stdin. Only the line ending is removed: leading and trailing spaces are kept, because that is one of the things being tested. Empty lines are skipped; lines with only spaces are kept. Can be combined with TITLE arguments (those come first).
-- `--markdown FILE`: take the ATX headings (`#` ... `######`) of a Markdown file, in order (`-` for stdin). Cannot be combined with TITLE arguments or `--file`.
+- `--markdown PATH`: take the ATX headings (`#` ... `######`) of a Markdown file, in order (`-` for stdin, at most once), or of every Markdown file in a folder. Can be repeated; see [Check several files](#check-several-files). Cannot be combined with TITLE arguments or `--file`.
 - `--libs LIST`: comma-separated libraries to run (an empty name, as in `a,,b` or a trailing comma, is a usage error), for example `--libs python-markdown,github-slugger` to compare just the two sides of a migration.
 - `--json`: print the report as UTF-8 JSON, whatever the terminal encoding (raw and decoded values, groups, empty slugs, collisions, single-document ids, heading text, notes, per-library counts).
 - `--install-js`: install the Node libraries into the cache folder (see below).
@@ -243,7 +282,9 @@ Titles and values with leading or trailing spaces, or invisible characters (Unic
 | 0 | at least 2 libraries available, every title gave the same value everywhere, no empty slug and no collision (repeated titles are fine) |
 | 1 | at least 2 libraries available, and some title differs, or some library gave an empty slug, or two titles collide. This is 1 even when all libraries agree on the empty slug or collision |
 | 2 | fewer than 2 libraries available, nothing to compare. `--json` still lists every input with the available library's results, with `status` `not_compared` |
-| 3 | usage error: no titles, a line break in a title in `anchor` mode, an argument that is not valid UTF-8, unreadable `--file` or `--markdown`, no ATX heading in `--markdown`, `--markdown` combined with TITLE or `--file`, unknown, empty, mismatched or mixed names in `--libs`, or `--install-js` failed |
+| 3 | usage error: no titles, a line break in a title in `anchor` mode, an argument that is not valid UTF-8, unreadable `--file` or `--markdown`, a `--markdown` folder with no Markdown file, no ATX heading in any `--markdown` file, `--markdown -` given twice, `--markdown` combined with TITLE or `--file`, unknown, empty, mismatched or mixed names in `--libs`, or `--install-js` failed |
+
+With several Markdown files, the exit code is the highest code of any file: 3 if one cannot be read (the others are still reported), else 2 if one could not be compared, else 1, else 0. A file without headings does not count.
 
 ## --install-js
 
@@ -277,7 +318,8 @@ How a browser finds the target follows the HTML standard: it compares the raw fr
 - Fenced code blocks (`` ``` `` or `~~~`) and YAML front matter at the top of the file are skipped.
 - Custom ids (`## Title {#custom-id}`) are not recognised: the `{#custom-id}` is treated as part of the heading text.
 - Settings like Docusaurus' `toc_max_heading_level` do not change ids, so they are ignored.
-- The file is read as UTF-8 (a BOM is removed); `\r\n` line endings are fine.
+- The file is read as UTF-8 (a BOM is removed); `\r\n` line endings are fine. Line numbers count from the first line of the file, front matter included.
+- With several files, headings are never compared across files, because ids only have to be unique within a page.
 
 ## Not supported, and why
 

@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Check several Markdown files in one run: `--markdown` can be repeated, and its value can be a folder, which is searched for `.md` and `.markdown` files. Each file is compared as a page of its own, and differences are listed with file and line number. A file that cannot be read does not stop the others, and the exit code is the highest of any file. `--json` writes one object with `files` and `summary`. Output for a single file is unchanged.
+
+### Fixed
+
+- `--markdown a.md --markdown b.md` checked only `b.md` and said nothing about `a.md`. Both are checked now.
+
 ## [0.1.2] - 2026-12-14
 
 ### Changed
